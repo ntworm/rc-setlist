@@ -84,8 +84,10 @@ test('the master makes the waiting computer its slave with one click', async () 
   assert.equal(role.masterAddress, '127.0.0.1', 'the slave wrote its master down');
 });
 
-test('the same master may claim its slave again', async () => {
-  assert.equal(await claimFrom('127.0.0.1', childPort), 200);
+test('the same master is refused once its slave is paired', async () => {
+  // The slave cannot tell its master from another computer that took its
+  // address, so a paired slave refuses every claim.
+  assert.equal(await claimFrom('127.0.0.1', childPort), 403);
 });
 
 test('a third master is refused once the slave has its master', async (t) => {

@@ -103,6 +103,28 @@ function settlesStopAlarm(alarmCommandId, payload) {
   return alarmCommandId === payload.commandId || STOP_CLEARING_TYPES.has(payload.commandType);
 }
 
+/** The key of a computer the master lists, as the alarms are keyed. */
+function listedPeerKey(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  if (typeof entry.key === 'string' && entry.key) return entry.key;
+  if (typeof entry.host !== 'string' || !Number.isInteger(entry.port)) return null;
+  return `${entry.host.toLowerCase()}:${entry.port}`;
+}
+
+/**
+ * Forgets the open Stop alarms of slaves the master no longer lists, among
+ * its paired computers or its direct targets. A slave that was unpaired
+ * while it had not stopped must not hold the health bar for ever.
+ */
+function pruneUnstoppedSlaves(...lists) {
+  const listed = new Set(
+    lists.flatMap((list) => (Array.isArray(list) ? list.map(listedPeerKey) : [])),
+  );
+  for (const key of [...unstoppedSlaves.keys()]) {
+    if (!listed.has(key)) unstoppedSlaves.delete(key);
+  }
+}
+
 /** Clears the health bar, except while a slave still has not stopped. */
 function resetPeerHealthKeepingStopAlarms() {
   if (unstoppedSlaves.size === 0) peerHealthUi?.reset();
@@ -1542,6 +1564,8 @@ function connect() {
         if (payload.state) {
           barDisplayStabilizer.observeState(lastState, payload.state);
           lastState = payload.state;
+          // The master that is back says which slaves it still has.
+          pruneUnstoppedSlaves(lastState.peerStatuses);
           observePeerState(lastState);
           renderPreRoll();
           quantizationConfirmation.observe(lastState.clipTriggerQuantization);
@@ -1691,6 +1715,7 @@ function connect() {
       } else if (payload.type === 'peer_command_status') {
         if (!peerDirect?.isAlertCoveredByDirect(payload)) notePeerCommandStatus(payload);
       } else if (payload.type === 'direct_targets') {
+        pruneUnstoppedSlaves(payload.targets, lastState?.peerStatuses);
         if (isController) peerDirect?.setTargets(payload.targets, payload.followingCount);
       } else if (payload.type === 'command_ack') {
         peerDirect?.forwardAck(payload);

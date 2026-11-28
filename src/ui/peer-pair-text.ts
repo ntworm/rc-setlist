@@ -41,14 +41,19 @@ const FAILURE_TEXT: Record<string, Record<UiLocale, string>> = {
     en: 'the pairing could not be stored',
     'pt-BR': 'o pareamento não pôde ser salvo',
   },
+  not_stored_remote: {
+    en: 'that computer could not store the pairing, so it kept its credential',
+    'pt-BR': 'aquele computador não conseguiu salvar o pareamento, então ficou com a credencial',
+  },
   not_claimable: {
     en: 'that computer is not waiting in Slave mode: choose Slave ON THAT computer first',
     'pt-BR':
       'aquele computador não está esperando em modo Slave: escolha Slave NAQUELE computador antes',
   },
   claimed: {
-    en: 'that computer is already the slave of another master: unpair it over there first',
-    'pt-BR': 'aquele computador já é slave de outro master: desfaça o pareamento lá antes',
+    en: 'that computer is already the slave of a master: on that computer choose Master, then Slave again',
+    'pt-BR':
+      'aquele computador já é slave de um master: naquele computador escolha Master e depois Slave de novo',
   },
   no_claim_route: {
     en: 'that computer cannot be paired by a click: update it, or pair with a code',
@@ -70,9 +75,10 @@ const FAILURE_HINTS: ReadonlyArray<readonly [string, string]> = [
   ['not JSON', 'not_json'],
   ['no peer token', 'no_token'],
   ['no certificate', 'no_certificate'],
+  ['stored on that computer', 'not_stored_remote'],
   ['could not be stored', 'not_stored'],
   ['not waiting in Slave mode', 'not_claimable'],
-  ['slave of another master', 'claimed'],
+  ['slave of a master', 'claimed'],
   ['paired by a click', 'no_claim_route'],
   ['too many attempts', 'too_many'],
 ];

@@ -59,9 +59,17 @@ export function handlePeerPair(req: http.IncomingMessage, res: http.ServerRespon
   answerPaired(res, rawAddr);
 }
 
-/** Writes down the master that paired and hands it the credential. */
+/**
+ * Writes down the master that paired and hands it the credential. A role
+ * that could not be written is no pairing: the credential stays here, or the
+ * master would hold it while this computer believed it was nobody's slave.
+ */
 function answerPaired(res: http.ServerResponse, rawAddr: string): void {
-  writeSlaveRole({ masterAddress: masterAddressOf(rawAddr), pairedAt: new Date().toISOString() });
+  const role = { masterAddress: masterAddressOf(rawAddr), pairedAt: new Date().toISOString() };
+  if (!writeSlaveRole(role)) {
+    refuse(res, 500, 'the pairing could not be stored on this computer\n');
+    return;
+  }
   res.writeHead(200, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',

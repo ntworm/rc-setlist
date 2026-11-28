@@ -7,7 +7,6 @@
 
 import {
   clearPeerConfig,
-  clearSlaveRole,
   getOwnPeerRole,
   getUiLocale,
   readPeerConfigs,
@@ -22,7 +21,8 @@ import {
   generatePairingCode,
   pair,
 } from '../runtime/pairing.js';
-import { getInboundLastSeen, syncInboundSlaveRole } from '../runtime/peer-inbound.js';
+import { getInboundLastSeen } from '../runtime/peer-inbound.js';
+import { forgetSlaveRole } from '../runtime/peer-credentials.js';
 import {
   getPeerLastSeenMap,
   handlePeerHealthAck,
@@ -258,8 +258,9 @@ function unpairAllPeers(locale: UiLocale): PeerActionResult {
   // A pairing still on disk returns on restart, so keep the link and report
   // the failure rather than showing a "not paired" state that will not last.
   if (!clearPeerConfig()) return { ok: false, message: unpairFailureText(locale) };
-  if (!clearSlaveRole()) return { ok: false, message: unpairFailureText(locale) };
-  syncInboundSlaveRole();
+  // A slave that forgets its master also replaces the credentials that
+  // master holds, so the old master cannot drive it any more.
+  if (!forgetSlaveRole()) return { ok: false, message: unpairFailureText(locale) };
   startPeerLink(null);
   return { ok: true };
 }

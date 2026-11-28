@@ -11,16 +11,14 @@
 // operator chose Slave on it.
 
 import {
-  clearSlaveRole,
   getOwnPeerRole,
   readPeerConfigs,
-  readSlaveRole,
   setOwnPeerRole,
   type OwnPeerRole,
   type UiLocale,
 } from '../preferences.js';
 import { claim } from '../runtime/pairing.js';
-import { syncInboundSlaveRole } from '../runtime/peer-inbound.js';
+import { forgetSlaveRole } from '../runtime/peer-credentials.js';
 import { startPeerLinks } from '../runtime/peer-link.js';
 import { readHostPortInput } from './peer-host-input.js';
 import {
@@ -108,13 +106,11 @@ function becomeSlave(locale: UiLocale): PeerRoleActionResult {
 
 /**
  * Turns this computer into a master. A computer that is the slave of a
- * master stops being it, as when the pairing is undone on the slave.
+ * master stops being it, as when the pairing is undone on the slave: its
+ * credentials are replaced, so the old master is shut out.
  */
 function becomeMaster(locale: UiLocale): PeerRoleActionResult {
-  if (readSlaveRole() !== null) {
-    if (!clearSlaveRole()) return { ok: false, message: roleNotStoredText(locale) };
-    syncInboundSlaveRole();
-  }
+  if (!forgetSlaveRole()) return { ok: false, message: roleNotStoredText(locale) };
   if (!setOwnPeerRole('master')) return { ok: false, message: roleNotStoredText(locale) };
   return { ok: true };
 }

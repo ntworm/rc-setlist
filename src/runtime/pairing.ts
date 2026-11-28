@@ -22,7 +22,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { writePeerConfig, type PeerConfig } from '../preferences.js';
 import { bridgeState } from './bridge-state.js';
 import { syncInboundSlaveRole } from './peer-inbound.js';
-import { resetPairingAttempts, spendPairingAttempt } from './pairing-rate-limit.js';
+import { createAttemptBudget } from './pairing-rate-limit.js';
 import { isStrictNonLoopbackIpv4, isValidScopedToken } from '../util/helpers.js';
 import { log } from '../util/log.js';
 import { atomicWriteFileSync } from '../util/atomic-write.js';
@@ -57,6 +57,8 @@ interface ActiveCode {
 }
 
 let activeCode: ActiveCode | null = null;
+/** The attempts spent on the code; the click has a budget of its own. */
+const codeAttempts = createAttemptBudget();
 
 /**
  * Compares two strings without leaking their contents through the time the
@@ -117,7 +119,7 @@ export function attemptPairing(
   ip: string,
   now: number = Date.now(),
 ): PairingAttempt {
-  if (!spendPairingAttempt(ip, now)) return { status: 'rate_limited' };
+  if (!codeAttempts.spend(ip, now)) return { status: 'rate_limited' };
 
   const code = activeCode;
   if (!code || code.expiresAt <= now) {
@@ -143,7 +145,7 @@ export function attemptPairing(
  */
 export function resetPairingState(): void {
   activeCode = null;
-  resetPairingAttempts();
+  codeAttempts.reset();
 }
 
 /** Reads a stored peer token; an empty string means there is none to keep. */
@@ -313,7 +315,7 @@ function requestPeerToken(
  */
 const CLAIM_REFUSALS: Readonly<Record<number, string>> = {
   404: 'that computer cannot be paired by a click',
-  403: 'that computer is already the slave of another master',
+  403: 'that computer is already the slave of a master',
   409: 'that computer is not waiting in Slave mode',
   429: 'too many attempts on that computer',
 };
@@ -323,12 +325,15 @@ const CLAIM_REFUSALS: Readonly<Record<number, string>> = {
  *
  * A 404 to a code is the second computer saying that it has no code alive:
  * the code is made on the second computer, so the operator has to press
- * Generate code over there. Every other refusal keeps its own wording.
+ * Generate code over there. A 500 is the second computer saying that it
+ * could not write the pairing down, so it kept the credential. Every other
+ * refusal keeps its own wording.
  */
 function refusalText(statusCode: number | undefined, flow: PairingFlow): string {
   const claimText = flow === 'claim' ? CLAIM_REFUSALS[statusCode ?? 0] : undefined;
   if (claimText) return claimText;
   if (flow === 'code' && statusCode === 404) return 'no active code on that computer';
+  if (statusCode === 500) return 'the pairing could not be stored on that computer';
   return `the pairing request was refused (${statusCode ?? 'no answer'})`;
 }
 

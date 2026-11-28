@@ -25,8 +25,13 @@ import {
   writePeerConfig,
   writeSlaveRole,
 } from '../src/preferences.ts';
-import { claim, resetPairingState } from '../src/runtime/pairing.ts';
-import { attemptPeerClaim, isClaimable } from '../src/runtime/peer-claim.ts';
+import {
+  attemptPairing,
+  claim,
+  generatePairingCode,
+  resetPairingState,
+} from '../src/runtime/pairing.ts';
+import { attemptPeerClaim, isClaimable, resetPeerClaimState } from '../src/runtime/peer-claim.ts';
 import {
   buildAnnouncement,
   handleDiscoveryDatagram,
@@ -51,9 +56,11 @@ function freshStorage(t) {
   const dir = fs.mkdtempSync(path.join(tmpdir(), 'rc-claim-'));
   setExtensionContext({ environment: { storageDirectory: dir } });
   resetPairingState();
+  resetPeerClaimState();
   t.after(() => {
     clearExtensionContext();
     resetPairingState();
+    resetPeerClaimState();
     fs.rmSync(dir, { recursive: true, force: true });
   });
   return dir;
@@ -158,7 +165,8 @@ test('a computer in Slave mode answers the first claim like a pairing', async (t
   assert.deepEqual(JSON.parse(answer.body), { peerToken: PEER_TOKEN });
   assert.equal(readSlaveRole()?.masterAddress, '127.0.0.1');
   assert.equal(isClaimable(true), false, 'a claimed slave stops saying it may be claimed');
-  assert.equal((await send(port)).status, 200, 'its own master may ask again');
+  // An address proves nothing: once paired, the slave is claimed for everybody.
+  assert.equal((await send(port)).status, 403, 'the same address is refused too');
 });
 
 test('a slave of another master refuses the claim', async (t) => {
@@ -170,10 +178,10 @@ test('a slave of another master refuses the claim', async (t) => {
   assert.equal(answer.status, 403);
   assert.doesNotMatch(answer.body, /192\.0\.2\.1/, 'the master is not named');
   assert.equal(readSlaveRole()?.masterAddress, '192.0.2.1');
-  assert.equal(attemptPeerClaim('::ffff:192.0.2.1', true, NOW), 'accepted');
+  assert.equal(attemptPeerClaim('::ffff:192.0.2.1', true, NOW), 'claimed');
 });
 
-test('the claim shares the rate limit of the code', (t) => {
+test('the claim has a rate limit of its own', (t) => {
   freshStorage(t);
   setOwnPeerRole('slave');
   for (let i = 0; i < 5; i += 1) {
@@ -182,6 +190,52 @@ test('the claim shares the rate limit of the code', (t) => {
   assert.equal(attemptPeerClaim('198.51.100.7', true, NOW), 'rate_limited');
   assert.equal(attemptPeerClaim('198.51.100.8', false, NOW), 'not_claimable');
   assert.notEqual(attemptPeerClaim('198.51.100.7', true, NOW + 61_000), 'rate_limited');
+});
+
+test('a flood of claims does not lock the code out, nor the other way round', (t) => {
+  freshStorage(t);
+  for (let i = 0; i < 20; i += 1) attemptPeerClaim(`198.51.100.${i + 1}`, false, NOW);
+  assert.equal(attemptPeerClaim('198.51.100.99', false, NOW), 'rate_limited', 'claims are spent');
+  const code = generatePairingCode(NOW);
+  assert.equal(attemptPairing(code, '198.51.100.1', NOW).status, 'accepted');
+  resetPeerClaimState();
+  for (let i = 0; i < 20; i += 1) attemptPairing('000000', `192.0.2.${i + 1}`, NOW);
+  assert.equal(attemptPairing('000000', '192.0.2.99', NOW).status, 'rate_limited');
+  assert.equal(
+    attemptPeerClaim('192.0.2.99', false, NOW),
+    'not_claimable',
+    'the click still answers',
+  );
+});
+
+test('a pairing the slave cannot write down hands out no credential', async (t) => {
+  const dir = freshStorage(t);
+  setOwnPeerRole('slave');
+  // The role file is a folder: it cannot be read, and it cannot be written.
+  fs.mkdirSync(path.join(dir, 'peer-role.json'));
+  const port = await startServer(t);
+  const claimed = await send(port);
+  assert.equal(claimed.status, 500);
+  assert.doesNotMatch(claimed.body, new RegExp(PEER_TOKEN));
+  const code = generatePairingCode();
+  const paired = await new Promise((resolve, reject) => {
+    const request = https.request(
+      { host: '127.0.0.1', port, path: `/peer/pair?code=${code}`, rejectUnauthorized: false },
+      (response) => {
+        response.resume();
+        response.on('end', () => resolve(response.statusCode));
+      },
+    );
+    request.on('error', reject);
+    request.end();
+  });
+  assert.equal(paired, 500);
+  setOwnPeerRole('master');
+  const refused = await claim('127.0.0.1', port);
+  assert.match(pairFailureText('h', refused.error, 'en'), /not waiting in Slave mode/);
+  const texts = ['the pairing could not be stored on that computer'];
+  assert.match(pairFailureText('h', texts[0], 'en'), /could not store the pairing/);
+  assert.match(pairFailureText('h', texts[0], 'pt-BR'), /não conseguiu salvar/);
 });
 
 test('the master reads every refusal of a claim in its language', async (t) => {
@@ -194,8 +248,8 @@ test('the master reads every refusal of a claim in its language', async (t) => {
   setOwnPeerRole('slave');
   writeSlaveRole({ masterAddress: '192.0.2.1', pairedAt: new Date(NOW).toISOString() });
   const claimed = await claim('127.0.0.1', port);
-  assert.match(pairFailureText('h', claimed.error, 'en'), /slave of another master/);
-  assert.match(pairFailureText('h', claimed.error, 'pt-BR'), /já é slave de outro master/);
+  assert.match(pairFailureText('h', claimed.error, 'en'), /slave of a master: on that computer/);
+  assert.match(pairFailureText('h', claimed.error, 'pt-BR'), /já é slave de um master/);
   assert.deepEqual(readPeerConfigs(), [], 'a refusal stores nothing');
   const texts = [
     'that computer cannot be paired by a click',

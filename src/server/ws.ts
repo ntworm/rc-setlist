@@ -453,6 +453,15 @@ export class SetlistWSServer extends EventEmitter {
     return [...this.clients].filter((ws) => ws.readyState === WebSocket.OPEN && ws.isPeer === true);
   }
 
+  /** Takes new peer and direct credentials, and closes the sockets that used the old ones. */
+  public rotateScopedTokens(peerToken: string, directToken: string): void {
+    this.peerToken = peerToken;
+    this.directToken = directToken;
+    for (const ws of this.clients) {
+      if (ws.isPeer || ws.isDirect) ws.terminate();
+    }
+  }
+
   public stop(): void {
     if (this.heartbeatInterval) {
       this.clearIntervalFn(this.heartbeatInterval);

@@ -7,19 +7,24 @@
 // A computer becomes claimable when its operator chose Slave for it in the
 // card of the other computers. From then on the first master that asks gets
 // it: there is no code and nothing to confirm on the slave. Once it is
-// paired it is locked to that master, and another master is refused until
-// the slave is unpaired. The master it already has may ask again, because a
-// master that lost its pairing has to be able to find its slave back.
+// paired it is locked: every claim is refused, the one of its own master
+// too, because an address is not proof of who asks. A master that lost its
+// pairing gets its slave back when the operator of the slave chooses Master
+// and then Slave again, which also replaces the credentials the old master
+// held.
 //
 // Nothing here is a secret, so nothing needs a constant-time comparison: the
 // door is open to anybody on the network for as long as the operator leaves
-// it open. The rate limit is the one of the code.
+// it open. The click has a rate limit of its own, apart from the code's.
 
 import { getOwnPeerRole, readSlaveRole } from '../preferences.js';
-import { spendPairingAttempt } from './pairing-rate-limit.js';
+import { createAttemptBudget } from './pairing-rate-limit.js';
 import { syncInboundSlaveRole } from './peer-inbound.js';
 
 export type PeerClaimStatus = 'accepted' | 'not_claimable' | 'claimed' | 'rate_limited';
+
+/** The attempts spent on the click. */
+const claimAttempts = createAttemptBudget();
 
 /**
  * Whether this computer says on the network that a master may claim it:
@@ -42,20 +47,25 @@ export function masterAddressOf(rawAddress: string): string {
  *
  * The rate limit is checked first, so a client that keeps asking runs into
  * it whatever the answer would have been. A computer that did not choose
- * Slave is not claimable; one that is the slave of another master is
- * claimed. The master it already has is welcome again.
+ * Slave is not claimable; one that is already somebody's slave is claimed.
  */
 export function attemptPeerClaim(
   rawAddress: string,
   tls: boolean,
   now: number = Date.now(),
 ): PeerClaimStatus {
-  if (!spendPairingAttempt(rawAddress, now)) return 'rate_limited';
+  if (!claimAttempts.spend(rawAddress, now)) return 'rate_limited';
   if (!tls || getOwnPeerRole() !== 'slave') return 'not_claimable';
-  const current = readSlaveRole();
-  if (current && current.masterAddress !== masterAddressOf(rawAddress)) return 'claimed';
+  if (readSlaveRole() !== null) return 'claimed';
   queueMicrotask(() => {
     syncInboundSlaveRole();
   });
   return 'accepted';
+}
+
+/**
+ * Forgets every claim attempt.
+ */
+export function resetPeerClaimState(): void {
+  claimAttempts.reset();
 }

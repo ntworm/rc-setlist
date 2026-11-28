@@ -120,6 +120,9 @@ test('pairing: the route answers 404 while no code is active', async () => {
 
 test('pairing: the right code hands out the peer token', async () => {
   resetPairingState();
+  // The slave writes its master down before it hands out the credential.
+  const storageDir = fs.mkdtempSync(path.join(tmpdir(), 'rc-setlist-pairing-ok-'));
+  setExtensionContext({ environment: { storageDirectory: storageDir } });
   const code = generatePairingCode();
   const { server, port } = await startTlsServer();
   try {
@@ -128,6 +131,8 @@ test('pairing: the right code hands out the peer token', async () => {
     assert.deepStrictEqual(JSON.parse(response.body), { peerToken: PEER_TOKEN });
   } finally {
     await closeServer(server);
+    clearExtensionContext();
+    fs.rmSync(storageDir, { recursive: true, force: true });
   }
 });
 

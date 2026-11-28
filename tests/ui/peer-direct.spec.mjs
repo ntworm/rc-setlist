@@ -224,3 +224,27 @@ test('a following slave without a direct target shows Single path only', async (
     await slave.close();
   }
 });
+
+test('a Stop alarm of a slave the master no longer lists goes when the master returns', async ({
+  page,
+  request,
+}) => {
+  const silent = await startFakeSlave({ silent: true });
+  try {
+    await openStage(page, 'en');
+    await emit(request, directTargets(silent));
+    await request.post('/__test__/master-down', { data: { down: true } });
+    await holdStop(page);
+    await expect(page.locator('#peerCommandAlert')).toContainText('SLAVE STILL NOT STOPPED');
+    await silent.close();
+    // The master is back and lists no slave: the alarm of the old one is stale.
+    await request.post('/__test__/master-down', { data: { down: false } });
+    await expect(page.locator('#statusDot')).toHaveClass(/connected/);
+    await emit(request, directTargets());
+    await request.post('/__test__/master-down', { data: { down: true } });
+    await expect(page.locator('#peerCommandAlert')).not.toContainText('SLAVE STILL NOT STOPPED');
+  } finally {
+    await request.post('/__test__/master-down', { data: { down: false } });
+    await silent.close();
+  }
+});
