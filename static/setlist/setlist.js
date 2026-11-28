@@ -1458,10 +1458,12 @@ function connect() {
     resetPeerViewOnMasterLoss();
     isController = false;
     isSynchronized = false;
-    const keepStopHold = hasDirectFallbackPath();
-    transportHoldControllers.forEach((controller) => {
-      if (!(keepStopHold && controller === stopHoldController)) controller.reset();
-    });
+    // A Stop held while the slaves still answer straight survives a failed reconnect.
+    if (hasDirectFallbackPath()) {
+      transportHoldControllers.forEach((c) => c !== stopHoldController && c.reset());
+    } else {
+      transportHoldControllers.forEach((controller) => controller.reset());
+    }
     setlistTargetHoldController?.reset();
     jumpConfirmation.clear();
     quantizationConfirmation.reset();
