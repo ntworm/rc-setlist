@@ -934,8 +934,12 @@ The badge above the transport says how many paths the phone has:
 
 If the master drops in the middle of a show, the phone keeps **Stop** and
 **Play** for the slaves it still reaches, and the status line says "Main
-computer lost — Play and Stop go straight to the slaves". Jumps need the
+computer unreachable — Play and Stop go straight to the slaves". Jumps need the
 master, because only the master knows where a song lands on each slave.
+In this mode the phone moves only the slaves: if only the phone lost the
+master and the master still plays, stop the master on the computer itself. A
+slave that is down when you hold Stop gets that Stop if it answers again within
+30 s; after that, or after a newer Play, the Stop is dropped.
 
 The direct path needs two things on each slave: a pairing made with RC Setlist
 1.3.0 or later (a slave paired before that stays on the master path; unpair it
@@ -1331,7 +1335,7 @@ panel report the measured state of each link:
 - **Independent** tag beside a computer: that slave runs in **Independent** mode. The master sends it no commands and raises no alerts for it; switch the slave back to **Follow all** or **Follow transport** under **Slave mode** in its Live panel to make it follow again.
 - **`SLAVE STILL NOT STOPPED`**: the master stopped or triggered panic while the slave was unreachable for more than `1 s`. The stop command stays queued and executes automatically as soon as the slave reconnects; if the link is physically severed, stop the slave machine directly.
 - **Single path only** above the transport of a phone: the phone does not reach one of the slaves straight, or the master. Install that slave's certificate on the phone (QR on the **Certificate** card of the slave's Live panel), check that the phone and the slave are on the same network, and pair a slave paired before 1.3.0 again. Commands still go through the master meanwhile.
-- **Main computer lost — Play and Stop go straight to the slaves**: the phone lost the master but still reaches at least one slave. Hold **Stop** to stop the slaves; restore the master before jumping again.
+- **Main computer unreachable — Play and Stop go straight to the slaves**: the phone lost the master but still reaches at least one slave. Hold **Stop** to stop the slaves; restore the master before jumping again. If only the phone lost the master (its Wi-Fi dropped) and the master still plays, Stop and Play from the phone move only the slaves: stop the master on the computer itself.
 
 ## What to include in a bug report
 
@@ -1358,7 +1362,7 @@ shows **Single path only**.
 
 - **The phone's second path.** A controller phone on the master opens one connection straight to each paired slave, next to the master relay. Each play, stop, jump or panic the phone sends goes to the master, which relays it to the slaves as before; the master then hands the phone the same command, and the phone repeats it to each slave with the same id. A slave that hears a command over both paths runs it once.
 - **Dual path / Single path only.** A badge above the transport says whether the master and every slave answer the phone straight. **Single path only** means commands still go through the master; nothing breaks.
-- **Stop and Play without the master.** If the master drops in the middle of a show, Stage Control keeps **Stop** and **Play** for the slaves the phone still reaches, without the connection overlay, and says "Main computer lost — Play and Stop go straight to the slaves". Jumps wait for the master, because only the master knows where a song lands on each slave. A slave that does not confirm a direct Stop within `1.5 s` shows `SLAVE STILL NOT STOPPED`.
+- **Stop and Play without the master.** If the master drops in the middle of a show, Stage Control keeps **Stop** and **Play** for the slaves the phone still reaches, without the connection overlay, and says "Main computer unreachable — Play and Stop go straight to the slaves". Jumps wait for the master, because only the master knows where a song lands on each slave. A slave that does not confirm a direct Stop within `1.5 s` shows `SLAVE STILL NOT STOPPED`.
 - **Direct confirmations.** A slave's direct confirmation shows **Executed** on that computer's tick and clears a later master alert for the same command.
 
 ## What the direct path needs

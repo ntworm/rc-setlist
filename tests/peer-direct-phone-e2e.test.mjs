@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { tmpdir } from 'node:os';
+import vm from 'node:vm';
 import { WebSocket } from 'ws';
 import { clearExtensionContext } from '../src/context.ts';
 import { stopServer } from '../src/index.ts';
@@ -37,6 +38,34 @@ import {
 } from './helpers/peer-e2e-node.mjs';
 
 const PHONE_ORIGIN = 'https://192.168.1.10:4444';
+const PHONE_MODULE = path.join(import.meta.dirname, '..', 'static', 'setlist', 'peer-direct.js');
+
+/** The phone's direct-path module, as Stage Control loads it, on Node's WebSocket. */
+function createPhoneModule(statuses) {
+  const context = { setTimeout, clearTimeout, console, globalThis: null };
+  context.globalThis = context;
+  vm.runInNewContext(fs.readFileSync(PHONE_MODULE, 'utf8'), context, {
+    filename: 'peer-direct.js',
+  });
+  class NodePhoneSocket {
+    constructor(url) {
+      return new WebSocket(url, { rejectUnauthorized: false, headers: { origin: PHONE_ORIGIN } });
+    }
+  }
+  return context.RcPeerDirect.createPeerDirect({
+    WebSocketImpl: NodePhoneSocket,
+    protocol: 'https:',
+    clientId: 'e2e-phone',
+    onCommandStatus: (payload) => statuses.push(payload),
+  });
+}
+
+function statusOf(statuses, commandId, peerKey) {
+  const final = statuses.filter(
+    (p) => p.commandId === commandId && p.peerKey === peerKey && p.status !== 'pending',
+  );
+  return final.length > 0 ? final[final.length - 1].status : null;
+}
 const ctx = { slaves: [], phone: null, phoneMessages: [], direct: [] };
 
 async function startSlave(index) {
@@ -177,6 +206,20 @@ test('a phone play goes through the master and straight to both slaves, once eac
     assert.ok(directAck, `direct_ack from ${d.key}`);
     assert.equal(directAck.result, 'confirmed');
   }
+  for (const t of targets) {
+    const relayed = await waitFor(
+      () =>
+        ctx.phoneMessages.find(
+          (m) =>
+            m.type === 'peer_command_status' &&
+            m.commandId === commandId &&
+            m.peerKey === t.key &&
+            m.status === 'confirmed',
+        ),
+      3000,
+    );
+    assert.ok(relayed, `the master relay also confirmed the play on ${t.key}`);
+  }
   const id = peerCommandId(commandId);
   await waitFor(async () => {
     const counts = await Promise.all(ctx.slaves.map((s) => executedCount(s, id)));
@@ -209,22 +252,49 @@ test('a read-only page gets no direct targets', async () => {
   ws.terminate();
 });
 
-test('with the master gone, a direct stop still reaches every slave', async () => {
+test('the phone module repeats a master-acked play to both slaves, once each', async () => {
+  const targets = latestTargets();
+  ctx.statuses = [];
+  ctx.phoneModule = createPhoneModule(ctx.statuses);
+  ctx.phone.on('message', (data) => {
+    const msg = JSON.parse(String(data));
+    if (msg.type === 'command_ack') ctx.phoneModule.forwardAck(msg);
+  });
+  ctx.phoneModule.setTargets(targets, 2);
+  const synced = await waitFor(() => ctx.phoneModule.pathSummary(true) === 'dual', 8000);
+  assert.equal(synced, true, 'the module syncs a direct socket with each slave');
+  const commandId = ctx.phoneModule.newCommandId();
+  ctx.phoneModule.noteSent(commandId);
+  ctx.phone.send(JSON.stringify({ type: 'play', commandId }));
+  for (const t of targets) {
+    const status = await waitFor(() => statusOf(ctx.statuses, commandId, t.key), 3000);
+    assert.equal(status, 'confirmed', `direct confirmation from ${t.key}`);
+  }
+  const id = peerCommandId(commandId);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  for (const slave of ctx.slaves) {
+    assert.equal(await executedCount(slave, id), 1, 'each slave runs the play exactly once');
+  }
+});
+
+test('with the master gone, a direct stop reaches the live slave and the dead one alarms', async () => {
+  const targets = latestTargets();
   // The master really goes away: its links and its server stop.
   ctx.phone.terminate();
   stopPeerLink();
   await stopServer();
-  const commandId = 'direct-phone-stop-only';
-  for (const d of ctx.direct) {
-    d.ws.send(JSON.stringify({ type: 'stop', commandId }));
-  }
-  for (const d of ctx.direct) {
-    const directAck = await waitFor(
-      () => d.messages.find((m) => m.type === 'direct_ack' && m.commandId === commandId),
-      3000,
-    );
-    assert.equal(directAck?.result, 'confirmed', `stop confirmed by ${d.key}`);
-  }
-  const id = peerCommandId(commandId);
-  for (const slave of ctx.slaves) assert.equal(await executedCount(slave, id), 1);
+  // One slave dies too, without a goodbye.
+  const dead = ctx.slaves[1];
+  const deadKey = targets.find((t) => t.port === dead.ready.port).key;
+  const liveKey = targets.find((t) => t.key !== deadKey).key;
+  dead.child.kill('SIGKILL');
+  const sent = ctx.phoneModule.sendFallback('stop');
+  assert.ok(sent, 'the fallback Stop goes out');
+  const live = await waitFor(() => statusOf(ctx.statuses, sent.commandId, liveKey), 3000);
+  assert.equal(live, 'confirmed', 'the live slave confirms the direct Stop');
+  const alarm = await waitFor(() => statusOf(ctx.statuses, sent.commandId, deadKey), 4000);
+  assert.equal(alarm, 'stop_unacked', 'the dead slave raises SLAVE STILL NOT STOPPED');
+  const liveSlave = ctx.slaves.find((s) => s !== dead);
+  assert.equal(await executedCount(liveSlave, peerCommandId(sent.commandId)), 1);
+  ctx.phoneModule.clearTargets();
 });

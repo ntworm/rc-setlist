@@ -22,7 +22,7 @@ All notable public changes to Ableton RC Setlist are recorded here.
   only** when one of them does not. Read-only pages never open the direct path.
 - **Stop and Play without the master**: when the master drops and a slave still
   answers the phone straight, Stage Control keeps **Stop** and **Play** for the
-  slaves it reaches, hides the connection overlay and says _Main computer lost —
+  slaves it reaches, hides the connection overlay and says _Main computer unreachable —
   Play and Stop go straight to the slaves_. A slave that does not confirm a
   direct Stop within `1.5 s` shows `SLAVE STILL NOT STOPPED`.
 - **Direct confirmations in the health bar**: a direct confirmation shows

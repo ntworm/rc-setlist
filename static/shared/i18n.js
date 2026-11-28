@@ -22,8 +22,8 @@
     'status.connectedUpper': { en: 'CONNECTED', 'pt-BR': 'CONECTADO' },
     'status.reconnecting': { en: 'Reconnecting', 'pt-BR': 'Reconectando' },
     'status.masterLostDirect': {
-      en: 'Main computer lost \u2014 Play and Stop go straight to the slaves',
-      'pt-BR': 'Computador principal caiu \u2014 Play e Stop v\u00e3o direto aos slaves',
+      en: 'Main computer unreachable \u2014 Play and Stop go straight to the slaves',
+      'pt-BR': 'Computador principal fora de alcance \u2014 Play e Stop v\u00e3o direto aos slaves',
     },
     'status.reconnectingUpper': { en: 'RECONNECTING', 'pt-BR': 'RECONECTANDO' },
     'status.disconnected': { en: 'Disconnected', 'pt-BR': 'Desconectado' },

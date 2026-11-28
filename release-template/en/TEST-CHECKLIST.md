@@ -103,7 +103,7 @@ TEST 02 > CHORUS
 - [ ] Without one slave's certificate on the phone, the phone shows **Single
       path only** and commands still reach that slave through the master.
 - [ ] Quitting RC Setlist on the master while playing: the phone says _Main
-      computer lost_ and a held **Stop** stops every slave it reaches.
+      computer unreachable_ and a held **Stop** stops every slave it reaches.
 
 ## Approval
 

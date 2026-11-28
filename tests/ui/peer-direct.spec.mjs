@@ -13,12 +13,12 @@ const COPY = {
   en: {
     dual: 'Dual path',
     single: 'Single path only',
-    lost: 'Main computer lost — Play and Stop go straight to the slaves',
+    lost: 'Main computer unreachable — Play and Stop go straight to the slaves',
   },
   'pt-BR': {
     dual: 'Dois caminhos',
     single: 'Um caminho só',
-    lost: 'Computador principal caiu — Play e Stop vão direto aos slaves',
+    lost: 'Computador principal fora de alcance — Play e Stop vão direto aos slaves',
   },
 };
 const HOLD_PAST_GATE_MS = 700;

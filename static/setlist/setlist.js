@@ -1082,12 +1082,22 @@ function canUseStop() {
   return canUseTransport() || canUseDirectFallback();
 }
 
+/** Whether the master's own link to every following slave is up, as its state says. */
+function masterLinksToSlavesUp() {
+  const rows = Array.isArray(lastState?.peerStatuses) ? lastState.peerStatuses : [];
+  return rows
+    .filter((row) => row.role === 'outbound' && row.followMode !== 'independent')
+    .every((row) => row.connected === true);
+}
+
 /** Paints the Dual path / Single path badge of a controller with paired slaves. */
 function renderPathBadge() {
   const badge = document.getElementById('peerPathBadge');
   if (!badge) return;
   const summary =
-    directControllerEligible && peerDirect ? peerDirect.pathSummary(isMasterOpen()) : 'none';
+    directControllerEligible && peerDirect
+      ? peerDirect.pathSummary(isMasterOpen(), masterLinksToSlavesUp())
+      : 'none';
   badge.hidden = summary === 'none';
   badge.classList.toggle('is-warning', summary === 'single');
   badge.textContent =
@@ -1516,6 +1526,7 @@ function connect() {
         const prevActiveIdx = lastState ? lastState.activeSongIndex : -1;
         barDisplayStabilizer.observeState(lastState, payload.state);
         lastState = payload.state;
+        renderPathBadge();
         observePeerState(lastState);
         renderPreRoll();
         if (profileState.profiles.length > 0) {

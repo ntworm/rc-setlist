@@ -457,3 +457,37 @@ test('a Stop the socket fails to write is queued for that slave', () => {
   assert.equal(sent.reached, 1);
   assert.equal(sent.watched, 2);
 });
+
+test('a queued Stop older than 30 s is dropped instead of stopping a slave late', () => {
+  const { direct, clock } = setup();
+  direct.setTargets([TARGETS[0]]);
+  const [a] = FakeSocket.all;
+  direct.sendFallback('stop');
+  clock.t += 30_001;
+  a.open();
+  a.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 2 });
+  assert.equal(
+    a.sent.some((m) => m.type === 'stop'),
+    false,
+  );
+  assert.equal(direct.hasOpenDirectSocket(), true);
+});
+
+test('a slave on another protocol is tried again only every 60 s', () => {
+  const { direct, timers } = setup();
+  direct.setTargets([TARGETS[0]]);
+  timers.pending.clear();
+  const [a] = FakeSocket.all;
+  a.open();
+  a.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 1 });
+  const retry = [...timers.pending.values()].find((t) => t.ms === 60_000);
+  assert.ok(retry, 'the retry waits a minute');
+});
+
+test('Dual path also needs the master link to every slave', () => {
+  const { direct } = setup();
+  direct.setTargets(TARGETS, 2);
+  syncAll();
+  assert.equal(direct.pathSummary(true, true), 'dual');
+  assert.equal(direct.pathSummary(true, false), 'single');
+});

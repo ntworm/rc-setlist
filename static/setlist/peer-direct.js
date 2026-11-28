@@ -19,6 +19,10 @@
   const SILENCE_LIMIT_MS = 6_000;
   const FALLBACK_TTL_MS = 1_000;
   const FALLBACK_ACK_WAIT_MS = 1_500;
+  // A Stop waiting for a slave that is down goes out only this long after it was pressed.
+  const QUEUED_STOP_MAX_MS = 30_000;
+  // A slave on another link protocol is tried again this rarely, until it is updated.
+  const MISMATCH_RETRY_MS = 60_000;
   const MAX_REMEMBERED = 512;
   const FALLBACK_TYPES = new Set(['play', 'stop']);
   const CONFIRMED_RESULTS = new Set(['confirmed', 'late_confirmed']);
@@ -92,6 +96,15 @@
     return masterOpen && syncedCount >= followingCount ? 'dual' : 'single';
   }
 
+  /**
+   * The badge of the page: like `summarizePaths`, and `dual` also needs the
+   * master's own link to every following slave to be up.
+   */
+  function pathSummary(ctx, masterOpen, masterLinksUp = true) {
+    const following = Math.max(ctx.followingCount, ctx.entries.size);
+    return summarizePaths(following, syncedCount(ctx), masterOpen && masterLinksUp);
+  }
+
   function peerEvent(target, commandId, commandType, status, reason) {
     return {
       type: 'peer_command_status',
@@ -129,12 +142,16 @@
 
   function onHandshakeAck(ctx, entry, socket, msg) {
     if (msg.linkProtocol !== LINK_PROTOCOL) {
+      entry.protocolMismatch = true;
       dropStale(ctx, entry);
       return;
     }
+    entry.protocolMismatch = false;
+    const queued = entry.queuedStop;
+    const fresh = queued && ctx.now() - queued.at <= QUEUED_STOP_MAX_MS;
     try {
       socket.send(JSON.stringify({ type: 'sync_confirm', stateVersion: msg.stateVersion }));
-      if (entry.queuedStop) socket.send(JSON.stringify(entry.queuedStop));
+      if (fresh) socket.send(JSON.stringify(queued.frame));
     } catch {
       // The Stop stays queued; the close handler reconnects.
       return;
@@ -177,7 +194,9 @@
 
   function scheduleReconnect(ctx, entry) {
     if (entry.retryTimer) return;
-    const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** entry.attempts);
+    const delay = entry.protocolMismatch
+      ? MISMATCH_RETRY_MS
+      : Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** entry.attempts);
     entry.attempts = Math.min(entry.attempts + 1, 4);
     entry.retryTimer = ctx.setTimer(() => {
       entry.retryTimer = null;
@@ -329,6 +348,7 @@
         retryTimer: null,
         lastSeen: 0,
         queuedStop: null,
+        protocolMismatch: false,
       };
       ctx.entries.set(key, entry);
       openSocket(ctx, entry);
@@ -379,7 +399,7 @@
       const reachedKeys = new Set(reached.map((t) => t.key));
       for (const entry of ctx.entries.values()) {
         if (reachedKeys.has(entry.target.key)) continue;
-        entry.queuedStop = frame;
+        entry.queuedStop = { frame, at: ctx.now() };
         watched.push(entry.target);
       }
     }
@@ -411,11 +431,6 @@
     let count = 0;
     for (const entry of ctx.entries.values()) if (entry.synced) count += 1;
     return count;
-  }
-
-  function pathSummary(ctx, masterOpen) {
-    const following = Math.max(ctx.followingCount, ctx.entries.size);
-    return summarizePaths(following, syncedCount(ctx), masterOpen);
   }
 
   function createContext(options) {
@@ -461,7 +476,7 @@
       sendFallback: (type) => sendFallback(ctx, type),
       hasOpenDirectSocket: () => syncedCount(ctx) > 0,
       targetCount: () => ctx.entries.size,
-      pathSummary: (masterOpen) => pathSummary(ctx, masterOpen),
+      pathSummary: (masterOpen, masterLinksUp) => pathSummary(ctx, masterOpen, masterLinksUp),
       filterPeerAlerts: (peerAlerts) => filterPeerAlerts(ctx, peerAlerts),
       isAlertCoveredByDirect: (payload) => isAlertCoveredByDirect(ctx, payload),
     });

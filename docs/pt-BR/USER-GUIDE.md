@@ -495,9 +495,13 @@ O selo acima do transporte diz quantos caminhos o celular tem:
 - **Um caminho só**: o master ou pelo menos um slave não responde direto ao celular. Os comandos seguem pelo master; nada quebra.
 
 Se o master cair no meio do show, o celular mantém **Stop** e **Play** para os
-slaves que ainda alcança, e a linha de status diz "Computador principal caiu —
-Play e Stop vão direto aos slaves". Saltos precisam do master, porque só o
+slaves que ainda alcança, e a linha de status diz "Computador principal fora de
+alcance — Play e Stop vão direto aos slaves". Saltos precisam do master, porque só o
 master sabe onde uma música cai em cada slave.
+Nesse modo o celular move só os slaves: se só o celular perdeu o master e o
+master segue tocando, pare o master no próprio computador. Um slave que está
+fora do ar quando você segura Stop recebe esse Stop se voltar a responder em
+até 30 s; depois disso, ou depois de um Play mais novo, o Stop é descartado.
 
 O caminho direto precisa de duas coisas em cada slave: um pareamento feito com
 o RC Setlist 1.3.0 ou mais novo (um slave pareado antes fica só no caminho do

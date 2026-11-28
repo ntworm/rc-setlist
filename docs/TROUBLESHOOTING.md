@@ -166,7 +166,7 @@ panel report the measured state of each link:
 - **Independent** tag beside a computer: that slave runs in **Independent** mode. The master sends it no commands and raises no alerts for it; switch the slave back to **Follow all** or **Follow transport** under **Slave mode** in its Live panel to make it follow again.
 - **`SLAVE STILL NOT STOPPED`**: the master stopped or triggered panic while the slave was unreachable for more than `1 s`. The stop command stays queued and executes automatically as soon as the slave reconnects; if the link is physically severed, stop the slave machine directly.
 - **Single path only** above the transport of a phone: the phone does not reach one of the slaves straight, or the master. Install that slave's certificate on the phone (QR on the **Certificate** card of the slave's Live panel), check that the phone and the slave are on the same network, and pair a slave paired before 1.3.0 again. Commands still go through the master meanwhile.
-- **Main computer lost — Play and Stop go straight to the slaves**: the phone lost the master but still reaches at least one slave. Hold **Stop** to stop the slaves; restore the master before jumping again.
+- **Main computer unreachable — Play and Stop go straight to the slaves**: the phone lost the master but still reaches at least one slave. Hold **Stop** to stop the slaves; restore the master before jumping again. If only the phone lost the master (its Wi-Fi dropped) and the master still plays, Stop and Play from the phone move only the slaves: stop the master on the computer itself.
 
 ## What to include in a bug report
 

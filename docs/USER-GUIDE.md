@@ -486,8 +486,12 @@ The badge above the transport says how many paths the phone has:
 
 If the master drops in the middle of a show, the phone keeps **Stop** and
 **Play** for the slaves it still reaches, and the status line says "Main
-computer lost — Play and Stop go straight to the slaves". Jumps need the
+computer unreachable — Play and Stop go straight to the slaves". Jumps need the
 master, because only the master knows where a song lands on each slave.
+In this mode the phone moves only the slaves: if only the phone lost the
+master and the master still plays, stop the master on the computer itself. A
+slave that is down when you hold Stop gets that Stop if it answers again within
+30 s; after that, or after a newer Play, the Stop is dropped.
 
 The direct path needs two things on each slave: a pairing made with RC Setlist
 1.3.0 or later (a slave paired before that stays on the master path; unpair it

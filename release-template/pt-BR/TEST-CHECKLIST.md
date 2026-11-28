@@ -103,7 +103,7 @@ TESTE 02 > REFRÃO
 - [ ] Sem o certificado de um slave no celular, o celular mostra **Um caminho
       só** e os comandos ainda chegam a esse slave pelo master.
 - [ ] Fechar o RC Setlist no master durante o play: o celular diz
-      _Computador principal caiu_ e um **Stop** segurado para todos os slaves
+      _Computador principal fora de alcance_ e um **Stop** segurado para todos os slaves
       que ele alcança.
 
 ## Aprovação

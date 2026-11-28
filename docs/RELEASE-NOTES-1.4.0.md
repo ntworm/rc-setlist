@@ -15,7 +15,7 @@ shows **Single path only**.
 
 - **The phone's second path.** A controller phone on the master opens one connection straight to each paired slave, next to the master relay. Each play, stop, jump or panic the phone sends goes to the master, which relays it to the slaves as before; the master then hands the phone the same command, and the phone repeats it to each slave with the same id. A slave that hears a command over both paths runs it once.
 - **Dual path / Single path only.** A badge above the transport says whether the master and every slave answer the phone straight. **Single path only** means commands still go through the master; nothing breaks.
-- **Stop and Play without the master.** If the master drops in the middle of a show, Stage Control keeps **Stop** and **Play** for the slaves the phone still reaches, without the connection overlay, and says "Main computer lost — Play and Stop go straight to the slaves". Jumps wait for the master, because only the master knows where a song lands on each slave. A slave that does not confirm a direct Stop within `1.5 s` shows `SLAVE STILL NOT STOPPED`.
+- **Stop and Play without the master.** If the master drops in the middle of a show, Stage Control keeps **Stop** and **Play** for the slaves the phone still reaches, without the connection overlay, and says "Main computer unreachable — Play and Stop go straight to the slaves". Jumps wait for the master, because only the master knows where a song lands on each slave. A slave that does not confirm a direct Stop within `1.5 s` shows `SLAVE STILL NOT STOPPED`.
 - **Direct confirmations.** A slave's direct confirmation shows **Executed** on that computer's tick and clears a later master alert for the same command.
 
 ## What the direct path needs
