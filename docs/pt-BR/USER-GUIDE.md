@@ -314,6 +314,37 @@ recebe os comandos de transporte que o operador dá no principal.
 
 ### Parear o segundo computador
 
+Cada computador escolhe o próprio papel no alto do cartão **Segundo
+computador**, na aba **Rede** do painel do Live: **Master**, o padrão, ou
+**Slave**. A escolha fica salva e vale sempre que a extensão inicia. Ninguém
+escolhe o papel de outro computador.
+
+**Parear com um clique.** Use numa rede em que você confia.
+
+1. No **segundo computador**, inicie o servidor do RC Setlist, abra o painel
+   do Live e escolha **Slave** no cartão **Segundo computador**. O servidor
+   precisa rodar em HTTPS. Enquanto espera um master, o cartão avisa.
+2. No **computador principal**, deixe **Master** escolhido, abra o cartão e
+   aperte **Mostrar**. O segundo computador aparece em **Prontos para parear**
+   com um botão **Tornar slave**.
+3. Aperte **Tornar slave**. O pareamento acontece na hora: sem código e sem
+   nada para confirmar no segundo computador. O computador principal guarda a
+   credencial e a impressão digital do certificado com que o segundo computador
+   respondeu, e abre o link para ele.
+
+Um computador em modo Slave que ainda não foi pareado pode ser pego por
+qualquer pessoa na mesma rede que rode o RC Setlist. Depois de pareado, ele
+fica preso ao seu master: outro master é recusado até o pareamento ser desfeito
+no slave. O próprio master pode pedir de novo, por exemplo depois de perder o
+pareamento. Um computador em modo Slave não pareia outros computadores e não
+mostra o botão **Tornar slave**. Para tornar um master slave, desfaça antes os
+pareamentos dos slaves dele. Escolher **Master** num slave desfaz o pareamento
+dele, como o **Desfazer** faz no slave.
+
+**Parear com um código.** Use numa rede compartilhada ou em que você não
+confia, ou com um computador que roda uma versão mais antiga. Funciona seja
+qual for o papel que o segundo computador escolheu.
+
 1. No **segundo computador**, inicie o servidor do RC Setlist e abra o painel
    dentro do Live. Vá na aba **Rede** e aperte **Mostrar** para abrir o cartão
    **Segundo computador**. O cartão mostra o endereço que as outras máquinas
@@ -386,10 +417,12 @@ comando de transporte vai para todos. A barra de baixo do painel diz o papel
 deste computador, Master com quantos slaves estão conectados, ou Slave e se o
 master está falando com ele, e o slave lembra do master depois de reiniciar.
 
-Enquanto mostra um código de pareamento, o slave se anuncia na rede local, na
-porta UDP `4447`. O master o lista em **Prontos para parear**; um clique
-preenche o endereço, e só falta digitar o código. O anúncio leva o nome e a
-porta do computador, nunca o código. Uma rede que bloqueia broadcast entre
+Enquanto mostra um código de pareamento, ou espera um master em modo Slave, o
+slave se anuncia na rede local, na porta UDP `4447`. O master o lista em
+**Prontos para parear**. Um clique no nome preenche o endereço, e só falta
+digitar o código; um computador em modo Slave também tem **Tornar slave**. O
+anúncio leva o nome e a porta do computador e se ele espera em modo Slave,
+nunca o código. Uma rede que bloqueia broadcast entre
 aparelhos deixa o campo de endereço como caminho.
 
 No slave, **Trazer do master** no cartão **Importar** traz o setlist ativo do

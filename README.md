@@ -145,6 +145,9 @@ Full details in the [1.4.0 release notes](docs/RELEASE-NOTES-1.4.0.md).
   the master and every following slave answer the phone.
 - **Stop without the master.** If the master drops, the phone keeps Stop and
   Play for the slaves it still reaches.
+- **Pairing with a click.** Choose Slave on the second computer, and the master
+  pairs it with one **Make slave** click, no code. The code stays for shared
+  networks.
 
 ## What is new in 1.3.0
 

@@ -146,6 +146,9 @@ Detalhes em [notas da versão 1.4.0](docs/pt-BR/NOTAS-DA-VERSAO-1.4.0.md).
   master e cada slave que segue respondem ao celular.
 - **Stop sem o master.** Se o master cair, o celular mantém Stop e Play para os
   slaves que ainda alcança.
+- **Parear com um clique.** Escolha Slave no segundo computador, e o master o
+  pareia com um clique em **Tornar slave**, sem código. O código continua para
+  redes compartilhadas.
 
 ## O que há de novo na 1.3.0
 

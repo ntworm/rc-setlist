@@ -307,6 +307,36 @@ and receives the transport commands the operator gives on the main one.
 
 ### Pairing the second computer
 
+Each computer chooses its own role at the top of the **Second computer** card,
+in the **Network** tab of the Live panel: **Master**, the default, or **Slave**.
+The choice is saved and applies every time the extension starts. Nobody chooses
+the role of another computer.
+
+**Pairing with a click.** Use it on a network you trust.
+
+1. On the **second computer**, start the RC Setlist server, open the Live panel
+   and choose **Slave** in the **Second computer** card. The server has to run
+   over HTTPS. While it waits for a master, the card says so.
+2. On the **main computer**, leave **Master** chosen, open the card and press
+   **Show**. The second computer appears under **Ready to pair** with a
+   **Make slave** button.
+3. Press **Make slave**. The pairing happens at once: no code, and nothing to
+   confirm on the second computer. The main computer stores the credential and
+   the fingerprint of the certificate the second computer answered with, and
+   opens the link to it.
+
+A computer in Slave mode that is not paired yet can be claimed by anyone on the
+same network who runs RC Setlist. Once it is paired it is locked to its master:
+another master is refused until the pairing is undone on the slave. Its own
+master may ask again, for example after it lost its pairing. A computer in
+Slave mode does not pair other computers and shows no **Make slave** button.
+To make a master a slave, unpair its own slaves first. Choosing **Master** on a
+slave undoes its pairing, as **Unpair** does on the slave.
+
+**Pairing with a code.** Use it on a shared or untrusted network, or with a
+computer that runs an older version. It works whatever role the second computer
+chose.
+
 1. On the **second computer**, start the RC Setlist server and open the Live
    panel. Go to the **Network** tab and press **Show** in the **Second
    computer** card. The card shows the address other machines reach it at and a
@@ -377,10 +407,12 @@ to all of them. The bar at the bottom of the panel says the role of this
 computer, Master with how many slaves are connected, or Slave and whether the
 master is talking, and a slave remembers its master after a restart.
 
-While a slave shows a pairing code it announces itself on the local network, on
-UDP port `4447`. The master lists it under **Ready to pair**; a click fills the
-address, and only the code is left to type. The announcement carries the name
-and the port of the computer, never the code. A network that blocks broadcasts
+While a slave shows a pairing code, or waits in Slave mode for a master, it
+announces itself on the local network, on UDP port `4447`. The master lists it
+under **Ready to pair**. A click on its name fills the address, and only the
+code is left to type; a computer in Slave mode also has **Make slave**. The
+announcement carries the name and the port of the computer and whether it waits
+in Slave mode, never the code. A network that blocks broadcasts
 between devices leaves the address field as the way in.
 
 On a slave, **Bring from master** in the **Import** card brings the active

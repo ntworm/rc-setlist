@@ -151,6 +151,16 @@
         <strong>Executed</strong> on that computer&#39;s tick and clears a later master alert for
         the same command.
       </li>
+      <li>
+        <strong>Pairing with a click.</strong> Each computer chooses its own role in the
+        <strong>Second computer</strong> card: <strong>Master</strong>, the default, or
+        <strong>Slave</strong>. The choice is saved. A computer in Slave mode appears on the master
+        under <strong>Ready to pair</strong> with a <strong>Make slave</strong> button, and one
+        click pairs it: no code, nothing to confirm on the slave. Once paired, the slave is locked
+        to its master until the pairing is undone on the slave. Anyone on the same network can claim
+        a computer in Slave mode that is not paired yet, so on a shared network pair with the code,
+        which still works as before.
+      </li>
     </ul>
     <h2 id="what-the-direct-path-needs">What the direct path needs</h2>
     <ul>
@@ -176,6 +186,7 @@
       the <code>.ablx</code>. Install 1.4.0 on the master and on every slave. The link protocol did
       not change, so a 1.3.0 slave still follows a 1.4.0 master, but run the same version on every
       computer. The RC Bridge Remote Script did not change, so you do not need to reinstall it.
+      Pairing with a click needs 1.4.0 on both computers; an older slave pairs with the code.
     </p>
     <div class="source">Rendered from <code>docs\RELEASE-NOTES-1.4.0.md</code> on 2026-11-28.</div>
   </body>

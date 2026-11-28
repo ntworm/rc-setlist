@@ -17,6 +17,7 @@ shows **Single path only**.
 - **Dual path / Single path only.** A badge above the transport says whether the master and every following slave answer the phonestraight. **Single path only** means commands still go through the master; nothing breaks.
 - **Stop and Play without the master.** If the master drops in the middle of a show, Stage Control keeps **Stop** and **Play** for the slaves the phone still reaches, without the connection overlay, and says "Main computer unreachable — Play and Stop go straight to the slaves". Jumps wait for the master, because only the master knows where a song lands on each slave. A slave the phone cannot reach shows `SLAVE STILL NOT STOPPED` at once, and one that does not confirm a direct Stop within `1.5 s` shows it too; a Stop is never sent to a slave later.
 - **Direct confirmations.** A slave's direct confirmation shows **Executed** on that computer's tick and clears a later master alert for the same command.
+- **Pairing with a click.** Each computer chooses its own role in the **Second computer** card: **Master**, the default, or **Slave**. The choice is saved. A computer in Slave mode appears on the master under **Ready to pair** with a **Make slave** button, and one click pairs it: no code, nothing to confirm on the slave. Once paired, the slave is locked to its master until the pairing is undone on the slave. Anyone on the same network can claim a computer in Slave mode that is not paired yet, so on a shared network pair with the code, which still works as before.
 
 ## What the direct path needs
 
@@ -35,3 +36,5 @@ extension settings first, then open the `.ablx`. Install 1.4.0 on the master
 and on every slave. The link protocol did not change, so a 1.3.0 slave still
 follows a 1.4.0 master, but run the same version on every computer. The RC
 Bridge Remote Script did not change, so you do not need to reinstall it.
+Pairing with a click needs 1.4.0 on both computers; an older slave pairs with
+the code.

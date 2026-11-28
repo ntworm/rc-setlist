@@ -462,6 +462,37 @@ Song B [bpm 96]</code></pre>
     </p>
     <h3 id="pairing-the-second-computer">Pairing the second computer</h3>
     <p>
+      Each computer chooses its own role at the top of the <strong>Second computer</strong> card, in
+      the <strong>Network</strong> tab of the Live panel: <strong>Master</strong>, the default, or
+      <strong>Slave</strong>. The choice is saved and applies every time the extension starts.
+      Nobody chooses the role of another computer.
+    </p>
+    <p><strong>Pairing with a click.</strong> Use it on a network you trust.</p>
+    <p>
+      1. On the <strong>second computer</strong>, start the RC Setlist server, open the Live panel
+      and choose <strong>Slave</strong> in the <strong>Second computer</strong> card. The server has
+      to run over HTTPS. While it waits for a master, the card says so. 2. On the
+      <strong>main computer</strong>, leave <strong>Master</strong> chosen, open the card and press
+      <strong>Show</strong>. The second computer appears under <strong>Ready to pair</strong> with a
+      <strong>Make slave</strong> button. 3. Press <strong>Make slave</strong>. The pairing happens
+      at once: no code, and nothing to confirm on the second computer. The main computer stores the
+      credential and the fingerprint of the certificate the second computer answered with, and opens
+      the link to it.
+    </p>
+    <p>
+      A computer in Slave mode that is not paired yet can be claimed by anyone on the same network
+      who runs RC Setlist. Once it is paired it is locked to its master: another master is refused
+      until the pairing is undone on the slave. Its own master may ask again, for example after it
+      lost its pairing. A computer in Slave mode does not pair other computers and shows no
+      <strong>Make slave</strong> button. To make a master a slave, unpair its own slaves first.
+      Choosing <strong>Master</strong> on a slave undoes its pairing, as
+      <strong>Unpair</strong> does on the slave.
+    </p>
+    <p>
+      <strong>Pairing with a code.</strong> Use it on a shared or untrusted network, or with a
+      computer that runs an older version. It works whatever role the second computer chose.
+    </p>
+    <p>
       1. On the <strong>second computer</strong>, start the RC Setlist server and open the Live
       panel. Go to the <strong>Network</strong> tab and press <strong>Show</strong> in the
       <strong>Second computer</strong> card. The card shows the address other machines reach it at
@@ -584,11 +615,12 @@ Song B [bpm 96]</code></pre>
       or Slave and whether the master is talking, and a slave remembers its master after a restart.
     </p>
     <p>
-      While a slave shows a pairing code it announces itself on the local network, on UDP port
-      <code>4447</code>. The master lists it under <strong>Ready to pair</strong>; a click fills the
-      address, and only the code is left to type. The announcement carries the name and the port of
-      the computer, never the code. A network that blocks broadcasts between devices leaves the
-      address field as the way in.
+      While a slave shows a pairing code, or waits in Slave mode for a master, it announces itself
+      on the local network, on UDP port <code>4447</code>. The master lists it under
+      <strong>Ready to pair</strong>. A click on its name fills the address, and only the code is
+      left to type; a computer in Slave mode also has <strong>Make slave</strong>. The announcement
+      carries the name and the port of the computer and whether it waits in Slave mode, never the
+      code. A network that blocks broadcasts between devices leaves the address field as the way in.
     </p>
     <p>
       On a slave, <strong>Bring from master</strong> in the <strong>Import</strong> card brings the

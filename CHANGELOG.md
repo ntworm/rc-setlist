@@ -30,6 +30,17 @@ All notable public changes to Ableton RC Setlist are recorded here.
 - **Direct confirmations in the health bar**: a direct confirmation shows
   **Executed** on that computer's tick and covers a later master alert for the
   same command.
+- **Pairing by click**: each computer chooses its own role, **Master** (the
+  default) or **Slave**, in the **Second computer** card; the choice is saved
+  in the `peer-own-role` preference. A computer in Slave mode that is not
+  paired announces `claimable: true` over UDP `4447` while the server runs
+  over TLS. The master lists it under **Ready to pair** with **Make slave**,
+  and one click sends `POST /peer/claim` and pairs it with no code. The slave
+  answers like a pairing and is then locked to that master: another master
+  gets `403`, a computer not in Slave mode answers `409`, and the claim shares
+  the rate limit of the code. A computer in Slave mode refuses to pair or claim
+  others; choosing Master on a slave undoes its pairing; a master with slaves
+  cannot choose Slave. The six-digit code still works.
 
 ## [1.3.0] - 2026-11-25
 
