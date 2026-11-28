@@ -330,32 +330,12 @@
     if (codeButton) codeButton.disabled = !peer.canGenerateCode;
   }
 
-  /** The computers that answered on the network, one button each. */
-  function renderPeerFound(peer) {
-    const list = el('peerFoundList');
-    const found = el('peerFound');
-    if (!list || !found) return;
-    // The list is painted again on every render, never added to.
-    list.textContent = '';
-    for (const one of peer.discovered || []) {
-      const button = document.createElement('button');
-      button.className = 'btn small';
-      button.textContent = `${one.name} \xB7 ${one.host}`;
-      button.onclick = () => {
-        el('peerHostInput').value = one.host;
-        el('peerCodeInput').focus();
-      };
-      list.appendChild(button);
-    }
-    found.hidden = list.childElementCount === 0;
-  }
-
   /** The second computer, and the computers that answered on the network. */
   function renderPeer() {
     const peer = window.INITIAL_PEER || {};
     renderPeerStatus(peer);
     renderPeerCode(peer);
-    renderPeerFound(peer);
+    if (Panel.peerRole) Panel.peerRole.render(peer);
     const details = el('peerDetails');
     if (peer.code && details && details.hidden) togglePeerDetails();
   }

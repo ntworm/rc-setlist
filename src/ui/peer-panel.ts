@@ -8,9 +8,11 @@
 import {
   clearPeerConfig,
   clearSlaveRole,
+  getOwnPeerRole,
   getUiLocale,
   readPeerConfigs,
   removePeerConfig,
+  type OwnPeerRole,
   type UiLocale,
 } from '../preferences.js';
 import { getServer, isServerRunning, isServerTls } from '../index.js';
@@ -44,6 +46,15 @@ import {
   type PeerRowDisplay,
 } from './peer-panel-health.js';
 import { panelFollowMode } from './peer-follow-mode-panel.js';
+import { isValidPeerHost, readHostPortInput } from './peer-host-input.js';
+import { pairFailureText } from './peer-pair-text.js';
+import {
+  parsePeerRoleAction,
+  refuseWhileSlave,
+  runPeerRoleAction,
+  sanitizePeerRoleAction,
+  type PeerRoleAction,
+} from './peer-role-panel.js';
 import type { PeerFollowMode, PeerLinkStatus } from '../types.js';
 
 export {
@@ -54,6 +65,7 @@ export {
   type PeerPanelAlertDisplay,
   type PeerPanelState,
 } from './peer-panel-health.js';
+export { isValidPeerHost } from './peer-host-input.js';
 
 /** The prefix every peer action carries. */
 const PAIR_PREFIX = 'peer-pair:';
@@ -70,7 +82,8 @@ export type PeerAction =
   | { kind: 'unpair' }
   | { kind: 'unpair-one'; host: string; port: number }
   | { kind: 'code' }
-  | PeerAckAction;
+  | PeerAckAction
+  | PeerRoleAction;
 
 /** One paired computer, as the panel shows it. */
 export type PeerPanelPeer = PeerLinkStatus & PeerRowDisplay;
@@ -124,95 +137,10 @@ export interface PeerPanelModel {
   slaveConnected?: boolean;
   /** How this computer follows the main computer when paired as a slave. */
   followMode?: PeerFollowMode;
+  /** The role the operator chose for this computer: Master or Slave. */
+  ownRole?: OwnPeerRole;
   /** Active command execution alerts keyed by peer key. */
   alerts?: Record<string, PeerPanelAlertDisplay>;
-}
-
-/** Why a pairing was refused, in the two languages the panel speaks. */
-const FAILURE_TEXT: Record<string, Record<UiLocale, string>> = {
-  self: {
-    en: 'that address is this computer: type the IP of the second computer',
-    'pt-BR': 'esse endereço é deste computador: digite o IP do segundo computador',
-  },
-  no_code: {
-    en: 'that computer has no active code: press Generate code ON THE SECOND computer and type that code here',
-    'pt-BR':
-      'aquele computador não tem código ativo: toque Gerar código NO SEGUNDO computador e digite esse código aqui',
-  },
-  refused: {
-    en: 'the computer refused the pairing code',
-    'pt-BR': 'o computador recusou o código de pareamento',
-  },
-  timeout: {
-    en: 'the request timed out',
-    'pt-BR': 'a requisição expirou',
-  },
-  not_json: {
-    en: 'the answer was not a pairing answer',
-    'pt-BR': 'a resposta não foi uma resposta de pareamento',
-  },
-  no_token: {
-    en: 'the answer carried no credential',
-    'pt-BR': 'a resposta não trouxe a credencial',
-  },
-  no_certificate: {
-    en: 'the computer presented no certificate',
-    'pt-BR': 'o computador não apresentou certificado',
-  },
-  not_stored: {
-    en: 'the pairing could not be stored',
-    'pt-BR': 'o pareamento não pôde ser salvo',
-  },
-};
-
-/** How a failure reported by the pairing exchange is recognised. */
-const FAILURE_HINTS: ReadonlyArray<readonly [string, string]> = [
-  ['is this computer', 'self'],
-  ['no active code', 'no_code'],
-  ['refused', 'refused'],
-  ['timed out', 'timeout'],
-  ['not JSON', 'not_json'],
-  ['no peer token', 'no_token'],
-  ['no certificate', 'no_certificate'],
-  ['could not be stored', 'not_stored'],
-];
-
-/**
- * Whether an address may be paired with.
- *
- * Only a plain IPv4 address or a plain host name: letters, digits, dots and
- * hyphens, with no port, no path and no shell punctuation. The address is
- * about to be handed to the network stack, and a name is all it needs to be.
- */
-export function isValidPeerHost(host: string): boolean {
-  if (!/^[A-Za-z0-9.-]+$/.test(host)) return false;
-  if (host.length === 0 || host.length > 253) return false;
-  if (host.startsWith('.') || host.endsWith('.') || host.includes('..')) return false;
-  if (!hasValidLabels(host)) return false;
-  // An address made only of digits and dots claims to be an IPv4 address, so
-  // it has to be one: 192.168.1.256 is not a name, it is a wrong address.
-  if (/^[0-9.]+$/.test(host)) return isIpv4(host);
-  return true;
-}
-
-/**
- * Whether every label of a host name is a label a name may have.
- */
-function hasValidLabels(host: string): boolean {
-  for (const label of host.split('.')) {
-    if (label.length === 0 || label.length > 63) return false;
-    if (!/^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label)) return false;
-  }
-  return true;
-}
-
-/**
- * Whether a string is an IPv4 address.
- */
-function isIpv4(host: string): boolean {
-  const parts = host.split('.');
-  if (parts.length !== 4) return false;
-  return parts.every((part) => /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
 }
 
 /**
@@ -222,7 +150,7 @@ export function sanitizePanelAction(action: string): string {
   if (action.startsWith(PAIR_PREFIX)) return 'peer-pair';
   if (action.startsWith(UNPAIR_PREFIX)) return 'peer-unpair';
   if (action === 'peer-ack' || action.startsWith(ACK_PREFIX)) return 'peer-ack';
-  return action;
+  return sanitizePeerRoleAction(action) ?? action;
 }
 
 function parsePairAction(rest: string): PeerAction | null {
@@ -243,10 +171,10 @@ function parsePairAction(rest: string): PeerAction | null {
 export function parsePeerAction(action: string): PeerAction | null {
   if (action === 'peer-unpair') return { kind: 'unpair' };
   if (action === 'peer-code') return { kind: 'code' };
-  const ack = parsePeerAckAction(action);
+  const ack = parsePeerAckAction(action) ?? parsePeerRoleAction(action);
   if (ack) return ack;
   if (action.startsWith(UNPAIR_PREFIX)) {
-    const read = readUnpairInput(action.slice(UNPAIR_PREFIX.length));
+    const read = readHostPortInput(action.slice(UNPAIR_PREFIX.length));
     return read ? { kind: 'unpair-one', host: read.host, port: read.port } : null;
   }
   if (!action.startsWith(PAIR_PREFIX)) return null;
@@ -277,32 +205,6 @@ export function readPairInput(rest: string): { host: string; code: string } | nu
     .replace(/\/$/, '')
     .replace(/:[0-9]{1,5}$/, '');
   return { host, code };
-}
-
-/** The address and the port of the computer to unpair. */
-function readUnpairInput(rest: string): { host: string; port: number } | null {
-  const separator = rest.lastIndexOf(':');
-  if (separator <= 0) return null;
-  const host = rest.slice(0, separator).trim().toLowerCase();
-  const portText = rest.slice(separator + 1).trim();
-  if (!/^[0-9]{1,5}$/.test(portText)) return null;
-  const port = Number(portText);
-  if (port < 1 || port > 65535 || !isValidPeerHost(host)) return null;
-  return { host, port };
-}
-
-/**
- * The sentence shown when a pairing was refused.
- */
-function pairFailureText(host: string, detail: string, locale: UiLocale): string {
-  const hint = FAILURE_HINTS.find(([needle]) => detail.includes(needle));
-  const entry = hint ? FAILURE_TEXT[hint[1]] : undefined;
-  const reason = entry ? entry[locale] : detail;
-  const templates: Record<UiLocale, string> = {
-    en: `Could not pair with ${host}: ${reason}.`,
-    'pt-BR': `Não foi possível parear com ${host}: ${reason}.`,
-  };
-  return templates[locale];
 }
 
 /**
@@ -341,6 +243,8 @@ async function pairAndLink(
   port: number,
   locale: UiLocale,
 ): Promise<PeerActionResult> {
+  const refusal = refuseWhileSlave(locale);
+  if (refusal) return refusal;
   const result = await pair(host, code, port);
   if (!result.ok || !result.config) {
     return { ok: false, message: pairFailureText(host, result.error ?? '', locale) };
@@ -384,6 +288,9 @@ async function executePeerAction(
   }
   if (parsed.kind === 'unpair') return unpairAllPeers(locale);
   if (parsed.kind === 'unpair-one') return unpairOnePeer(parsed.host, parsed.port, locale);
+  if (parsed.kind === 'role' || parsed.kind === 'claim') {
+    return await runPeerRoleAction(parsed, locale);
+  }
   return await pairAndLink(parsed.host, parsed.code, port, locale);
 }
 
@@ -393,7 +300,9 @@ async function executePeerAction(
  * Pairing stores the credential the second computer handed out and opens the
  * link to it; unpairing forgets the credential and closes the link; unpairing
  * one computer forgets that one alone and leaves the others paired; asking
- * for a code prints the one the main computer will be given.
+ * for a code prints the one the main computer will be given. Choosing the
+ * role of this computer and claiming a computer that waits in Slave mode are
+ * run by the role panel.
  *
  * The panel always pairs on the default port. The port is a parameter so a
  * test can pair with a server on a port of its own instead of 4444, which a
@@ -445,7 +354,12 @@ export interface PeerPanelOptions {
 function unpairedDiscoveredPeers(configs: readonly { host: string }[]): DiscoveredPeer[] {
   return listDiscoveredPeerEntries()
     .filter((peer) => !configs.some((config) => peer.addresses.includes(config.host)))
-    .map(({ host, name, port }) => ({ host, name, port }));
+    .map(({ host, name, port, claimable }) => ({
+      host,
+      name,
+      port,
+      ...(claimable ? { claimable } : {}),
+    }));
 }
 
 function isSlaveConnected(role: PeerRole): boolean {
@@ -491,6 +405,7 @@ export function peerPanelModel(options: PeerPanelOptions = {}): PeerPanelModel {
     masterAddress,
     slaveConnected: isSlaveConnected(role),
     followMode: panelFollowMode(),
+    ownRole: getOwnPeerRole(),
     alerts: buildPeerPanelAlerts(bridgeState.peerAlerts, locale),
   };
 }

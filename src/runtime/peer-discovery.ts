@@ -4,11 +4,12 @@
 //
 // The computers of the network, found without an address to type.
 //
-// The second computer says hello: while it holds a pairing code it sends a
-// datagram every second and a half, and the main computer listens for it.
-// The datagram carries the name, the port and the addresses of the computer,
-// and nothing else: the code that opens the door never travels over the
-// network.
+// The second computer says hello: while it holds a pairing code, or while it
+// waits in Slave mode for a master to claim it, it sends a datagram every
+// second and a half, and the main computer listens for it. The datagram
+// carries the name, the port and the addresses of the computer, and whether
+// it may be claimed with a click, and nothing else: the code that opens the
+// door never travels over the network.
 //
 // A computer with two interfaces on the same network may say hello from the
 // one that cannot be reached, so the main computer tries the addresses the
@@ -20,6 +21,13 @@ import { DEFAULT_PEER_PORT, hasActivePairingCode } from './pairing.js';
 import { getLanAddresses } from '../util/helpers.js';
 import { log } from '../util/log.js';
 import { DEFAULT_PROBE_TIMEOUT_MS, probeTcp } from './peer-discovery-probe.js';
+import {
+  broadcastAddress,
+  sameSubnet,
+  usableHost,
+  type LocalInterface,
+} from './peer-discovery-net.js';
+import { isClaimable } from './peer-claim.js';
 
 /** The port the computers of the network talk on. */
 export const DISCOVERY_PORT = 4447;
@@ -49,7 +57,7 @@ const SOCKET_OPTIONS = { type: 'udp4', reuseAddr: true } as const;
 const LISTEN_OPTIONS = { port: DISCOVERY_PORT, address: '0.0.0.0', reuseAddr: true };
 
 /** One computer that answered on the network. */
-export type DiscoveredPeer = { host: string; name: string; port: number };
+export type DiscoveredPeer = { host: string; name: string; port: number; claimable?: boolean };
 
 /** What a computer says about itself. The addresses are optional: a reader
  *  of the first version ignores them and keeps the address of the datagram. */
@@ -59,6 +67,9 @@ export type DiscoveryAnnouncement = {
   name: string;
   port: number;
   hosts?: string[];
+  /** Present and true while the computer waits in Slave mode to be claimed.
+   *  A reader that does not know it ignores it. */
+  claimable?: boolean;
 };
 
 /** One computer that said hello, with every address it may be reached at. */
@@ -70,11 +81,10 @@ type PeerEntry = {
   port: number;
   /** The source first, then the addresses the announcement listed. */
   candidates: string[];
+  /** Whether the last announcement said the computer may be claimed. */
+  claimable: boolean;
   seenAt: number;
 };
-
-/** One interface of this computer, as the subnet test needs it. */
-export type LocalInterface = { address: string; netmask: string };
 
 /** How a probe is made; the tests hand in one of their own. */
 export type DiscoveryProbe = (host: string, port: number, timeoutMs: number) => Promise<boolean>;
@@ -102,25 +112,33 @@ let tlsOf: (() => boolean) | null = null;
 /** Whether the failure of the socket was already told. */
 let socketErrorTold = false;
 
-/**
- * The announcement this computer makes: its name and the port it serves on.
- *
- * The pairing code and the token are not part of it: a datagram is read by
- * anybody who is on the same wire.
- */
-export function buildAnnouncement(port?: number): DiscoveryAnnouncement {
-  const announcement: DiscoveryAnnouncement = {
-    app: APP_NAME,
-    v: APP_VERSION,
-    name: hostname().slice(0, MAX_NAME_LENGTH),
-    port: port ?? portOf?.() ?? DEFAULT_PEER_PORT,
-  };
+/** The addresses of this computer another one could reach it at, a few at most. */
+function announcedHosts(): string[] {
   const hosts: string[] = [];
   for (const address of getLanAddresses()) {
     const usable = usableHost(address);
     if (usable && !hosts.includes(usable)) hosts.push(usable);
     if (hosts.length >= MAX_HOSTS) break;
   }
+  return hosts;
+}
+
+/**
+ * The announcement this computer makes: its name and the port it serves on,
+ * and whether a master may claim it with a click.
+ *
+ * The pairing code and the token are not part of it: a datagram is read by
+ * anybody who is on the same wire.
+ */
+export function buildAnnouncement(port?: number, tls?: boolean): DiscoveryAnnouncement {
+  const announcement: DiscoveryAnnouncement = {
+    app: APP_NAME,
+    v: APP_VERSION,
+    name: hostname().slice(0, MAX_NAME_LENGTH),
+    port: port ?? portOf?.() ?? DEFAULT_PEER_PORT,
+  };
+  if (isClaimable(tls ?? tlsOf?.() ?? false)) announcement.claimable = true;
+  const hosts = announcedHosts();
   // The datagram has a size it may not reach: the last addresses go first.
   while (hosts.length > 0) {
     const sized = { ...announcement, hosts };
@@ -130,38 +148,6 @@ export function buildAnnouncement(port?: number): DiscoveryAnnouncement {
   return announcement;
 }
 
-/** The four bytes of an IPv4 address, or null when it is not one. */
-function ipv4Bytes(address: string): number[] | null {
-  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(address);
-  if (!match) return null;
-  const bytes = match.slice(1).map((part) => Number(part));
-  if (bytes.some((byte) => byte > 255)) return null;
-  return bytes;
-}
-/**
- * The address written the one way, when it is one another computer could be
- * reached at: not the network itself, not this machine, not a link without a
- * server, not a group nor the reserved range above it.
- */
-function usableHost(address: string): string | null {
-  const bytes = ipv4Bytes(address);
-  if (!bytes) return null;
-  const [first = 0, second = 0] = bytes;
-  if (first === 0 || first === 127 || first >= 224) return null;
-  if (first === 169 && second === 254) return null;
-  return bytes.join('.');
-}
-/** Whether an address sits on the network one interface of this computer is on. */
-function sameSubnet(address: string, local: LocalInterface): boolean {
-  const host = ipv4Bytes(address);
-  const other = ipv4Bytes(local.address);
-  const mask = ipv4Bytes(local.netmask);
-  if (!host || !other || !mask) return false;
-  return host.every((byte, index) => {
-    const bits = mask[index] ?? 0;
-    return (byte & bits) === ((other[index] ?? 0) & bits);
-  });
-}
 /** Whether an address sits on a network of this computer, and is not its broadcast. */
 function onLocalSubnet(address: string): boolean {
   return localInterfaces().some(
@@ -182,13 +168,6 @@ function localInterfaces(): LocalInterface[] {
     }
   }
   return out;
-}
-/** The broadcast address of one interface: the network with the mask turned off. */
-function broadcastAddress(address: string, netmask: string): string | null {
-  const host = ipv4Bytes(address);
-  const mask = ipv4Bytes(netmask);
-  if (!host || !mask) return null;
-  return host.map((byte, index) => byte | (~(mask[index] ?? 255) & 255)).join('.');
 }
 /** The addresses the announcement travels to: every network of the machine. */
 function broadcastTargets(): string[] {
@@ -235,7 +214,14 @@ function readAnnouncement(buffer: Buffer): DiscoveryAnnouncement | null {
   const port = readPort(record.port);
   if (port === null) return null;
   const hosts = readHosts(record.hosts);
-  return { app: APP_NAME, v: APP_VERSION, name, port, ...(hosts.length ? { hosts } : {}) };
+  return {
+    app: APP_NAME,
+    v: APP_VERSION,
+    name,
+    port,
+    ...(hosts.length ? { hosts } : {}),
+    ...(record.claimable === true ? { claimable: true } : {}),
+  };
 }
 /**
  * The addresses an announcement lists, the ones that cannot be a computer of
@@ -361,6 +347,7 @@ export function handleDiscoveryDatagram(
     name: announcement.name,
     port: announcement.port,
     candidates,
+    claimable: announcement.claimable === true,
     seenAt: now,
   });
   prunePeers(now);
@@ -379,6 +366,7 @@ export function listDiscoveredPeerEntries(
       name: peer.name,
       port: peer.port,
       addresses: [...peer.candidates],
+      ...(peer.claimable ? { claimable: true } : {}),
     }));
 }
 
@@ -441,11 +429,11 @@ function openSocket(): void {
   socket = sock;
 }
 
-/** Says hello to the network, when there is a code to hand out. */
+/** Says hello to the network, when there is a code to hand out or a master is awaited. */
 function announce(): void {
   if (!socket || !listening) return;
-  if (!hasActivePairingCode()) return;
   if (!tlsOf?.()) return;
+  if (!hasActivePairingCode() && !isClaimable(true)) return;
   const payload = Buffer.from(JSON.stringify(buildAnnouncement()), 'utf8');
   for (const target of broadcastTargets()) {
     try {

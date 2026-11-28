@@ -320,6 +320,38 @@
               Show
             </button>
           </div>
+          <div class="peer-follow-mode-row" id="peerOwnRoleRow">
+            <span class="cap" data-i18n="panel.peerOwnRoleLabel">This computer is</span>
+            <div
+              class="follow-mode-seg"
+              id="peerOwnRoleSeg"
+              role="group"
+              data-i18n-aria-label="panel.peerOwnRoleLabel"
+              aria-label="This computer is"
+            >
+              <button
+                class="follow-mode-btn"
+                type="button"
+                data-own-role="master"
+                aria-pressed="true"
+                data-i18n="panel.peerOwnRole.master"
+              >
+                Master
+              </button>
+              <button
+                class="follow-mode-btn"
+                type="button"
+                data-own-role="slave"
+                aria-pressed="false"
+                data-i18n="panel.peerOwnRole.slave"
+              >
+                Slave
+              </button>
+            </div>
+            <span class="hint" id="peerOwnRoleHint" data-i18n="panel.peerOwnRoleWaiting" hidden>
+              Waiting for a master to make this computer its slave
+            </span>
+          </div>
           <div class="hint" id="peerMasterLine" hidden></div>
           <div class="hint" id="peerCodeHint"></div>
           <div class="peer-alerts-box" id="peerAlertsBox" role="alert" hidden></div>
@@ -571,6 +603,7 @@
     <script src="panel-project.js"></script>
     <script src="panel-main.js"></script>
     <script src="panel-peer-health.js"></script>
+    <script src="panel-peer-role.js"></script>
     <script src="panel.js"></script>
   </body>
 </html>

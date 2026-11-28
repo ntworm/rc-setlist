@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import { log } from '../util/log.js';
-import { handlePeerPair } from './http-peer.js';
+import { handlePeerClaim, handlePeerPair } from './http-peer.js';
 
 export { setPeerToken } from './http-peer.js';
 
@@ -238,6 +238,12 @@ export async function handleHttp(
   log.info('http', `${req.method} request`, { ts, url: sanitizeUrl(req.url ?? '') });
 
   const rawPath = req.url ? (req.url.split('?')[0] ?? '') : '';
+
+  // The claim is the one route that is asked for with a POST.
+  if (rawPath === '/peer/claim') {
+    handlePeerClaim(req, res);
+    return;
+  }
 
   const isGet = req.method === 'GET';
   const isHead = req.method === 'HEAD';

@@ -20,6 +20,7 @@ export const PANEL_SCRIPT_FILES: readonly string[] = [
   'panel-project.js',
   'panel-main.js',
   'panel-peer-health.js',
+  'panel-peer-role.js',
   'panel.js',
 ];
 

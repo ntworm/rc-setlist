@@ -11,6 +11,7 @@ const UI_LOCALE_FILE = 'ui-locale';
 const WRITE_TEMPO_ON_JUMP_FILE = 'write-tempo-on-jump';
 const PEER_AUTO_CORRECT_FILE = 'peer-auto-correct';
 const PEER_FOLLOW_MODE_FILE = 'peer-follow-mode';
+const PEER_OWN_ROLE_FILE = 'peer-own-role';
 const PEER_CONFIG_FILE = 'peer.json';
 const PEER_ROLE_FILE = 'peer-role.json';
 
@@ -196,6 +197,36 @@ export function getPeerFollowMode(): PeerFollowMode {
 export function setPeerFollowMode(mode: string): boolean {
   if (!isPeerFollowMode(mode)) return false;
   return writePreference(PEER_FOLLOW_MODE_FILE, mode);
+}
+
+/**
+ * The role the operator chose for this computer in the card of the other
+ * computers: the master pairs the others, the slave waits to be paired.
+ */
+export type OwnPeerRole = 'master' | 'slave';
+
+/**
+ * Reports whether a value is one of the roles a computer may choose.
+ */
+export function isOwnPeerRole(value: unknown): value is OwnPeerRole {
+  return value === 'master' || value === 'slave';
+}
+
+/**
+ * The role this computer chose for itself. A computer that never chose one
+ * is a master, as every computer was before the choice existed.
+ */
+export function getOwnPeerRole(): OwnPeerRole {
+  const raw = readPreference(PEER_OWN_ROLE_FILE)?.toLowerCase();
+  return raw === 'slave' ? 'slave' : 'master';
+}
+
+/**
+ * Persists the role this computer chose for itself.
+ */
+export function setOwnPeerRole(role: string): boolean {
+  if (!isOwnPeerRole(role)) return false;
+  return writePreference(PEER_OWN_ROLE_FILE, role);
 }
 
 /**

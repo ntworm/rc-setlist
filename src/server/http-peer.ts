@@ -1,7 +1,8 @@
 import * as http from 'node:http';
 import type { TLSSocket } from 'node:tls';
 import { URL as NodeURL } from 'node:url';
-import { attemptPairing } from '../runtime/pairing.js';
+import { attemptPairing, CLAIM_HEADER } from '../runtime/pairing.js';
+import { attemptPeerClaim, masterAddressOf } from '../runtime/peer-claim.js';
 import { writeSlaveRole } from '../preferences.js';
 import { isStrictNonLoopbackIpv4, isValidScopedToken } from '../util/helpers.js';
 
@@ -55,11 +56,48 @@ export function handlePeerPair(req: http.IncomingMessage, res: http.ServerRespon
     res.end(refusal[1]);
     return;
   }
-  const masterAddress = rawAddr.startsWith('::ffff:') ? rawAddr.slice(7) : rawAddr;
-  writeSlaveRole({ masterAddress, pairedAt: new Date().toISOString() });
+  answerPaired(res, rawAddr);
+}
+
+/** Writes down the master that paired and hands it the credential. */
+function answerPaired(res: http.ServerResponse, rawAddr: string): void {
+  writeSlaveRole({ masterAddress: masterAddressOf(rawAddr), pairedAt: new Date().toISOString() });
   res.writeHead(200, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
   });
   res.end(JSON.stringify(pairPayload()));
+}
+
+function refuse(res: http.ServerResponse, status: number, text: string): void {
+  res.writeHead(status, { 'Content-Type': 'text/plain' });
+  res.end(text);
+}
+
+const CLAIM_REFUSALS: Record<string, [number, string]> = {
+  rate_limited: [429, 'too many attempts\n'],
+  not_claimable: [409, 'not claimable\n'],
+  claimed: [403, 'forbidden\n'],
+};
+
+/**
+ * Answers a master that claims this computer with a click.
+ *
+ * Only a POST over TLS that carries the claim header is a claim: anything
+ * else is a route that does not exist. The answer to a claim that is let in
+ * is the answer to a pairing.
+ */
+export function handlePeerClaim(req: http.IncomingMessage, res: http.ServerResponse): void {
+  const encrypted = (req.socket as TLSSocket | undefined)?.encrypted === true;
+  if (req.method !== 'POST' || !encrypted || req.headers[CLAIM_HEADER] !== '1') {
+    refuse(res, 404, 'not found\n');
+    return;
+  }
+  const rawAddr = req.socket?.remoteAddress ?? 'unknown';
+  const refusal = CLAIM_REFUSALS[attemptPeerClaim(rawAddr, encrypted)];
+  if (refusal) {
+    refuse(res, refusal[0], refusal[1]);
+    return;
+  }
+  answerPaired(res, rawAddr);
 }

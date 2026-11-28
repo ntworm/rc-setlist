@@ -12,33 +12,37 @@
 //
 // The exchange itself lives here too: the pairing answers with the peer
 // credential and with the fingerprint of the certificate that answered, so
-// the link can pin the computer it was paired with.
+// the link can pin the computer it was paired with. A claim is the same
+// exchange without the code, for a computer that waits in Slave mode.
 
 import * as fs from 'node:fs';
 import * as https from 'node:https';
 import * as path from 'node:path';
-import { createHash, randomBytes, randomInt, timingSafeEqual, X509Certificate } from 'node:crypto';
-import type { TLSSocket } from 'node:tls';
-import { httpsOptions } from '../server/cert.js';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { writePeerConfig, type PeerConfig } from '../preferences.js';
 import { bridgeState } from './bridge-state.js';
 import { syncInboundSlaveRole } from './peer-inbound.js';
+import { resetPairingAttempts, spendPairingAttempt } from './pairing-rate-limit.js';
 import { isStrictNonLoopbackIpv4, isValidScopedToken } from '../util/helpers.js';
 import { log } from '../util/log.js';
 import { atomicWriteFileSync } from '../util/atomic-write.js';
+import {
+  fingerprintFromSocket,
+  ownCertificateFingerprint,
+  publicKeyPinFromSocket,
+} from './peer-cert-pin.js';
+
+export {
+  certificateFingerprint,
+  fingerprintFromSocket,
+  publicKeyPin,
+  publicKeyPinFromSocket,
+} from './peer-cert-pin.js';
 
 /** How long a pairing code stays usable. */
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 /** Wrong guesses before the code is dead. */
 const MAX_PAIRING_FAILURES = 5;
-/** Attempts one address may spend in a minute. */
-const MAX_ATTEMPTS_PER_IP = 5;
-/** Attempts everybody may spend in a minute. */
-const MAX_ATTEMPTS_TOTAL = 20;
-/** The rate-limit window. */
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-/** How many addresses are remembered for the rate limit. */
-const MAX_TRACKED_IPS = 256;
 
 export type PairingAttemptStatus = 'accepted' | 'rejected' | 'rate_limited' | 'no_code';
 
@@ -52,14 +56,7 @@ interface ActiveCode {
   failures: number;
 }
 
-interface AttemptWindow {
-  count: number;
-  windowStart: number;
-}
-
 let activeCode: ActiveCode | null = null;
-const attemptsByIp = new Map<string, AttemptWindow>();
-let totalAttempts: AttemptWindow = { count: 0, windowStart: 0 };
 
 /**
  * Compares two strings without leaking their contents through the time the
@@ -108,44 +105,6 @@ export function clearPairingCode(): void {
   activeCode = null;
 }
 
-function windowExpired(window: AttemptWindow, now: number): boolean {
-  return now - window.windowStart > RATE_LIMIT_WINDOW_MS;
-}
-
-function isRateLimited(ip: string, now: number): boolean {
-  const ipWindow = attemptsByIp.get(ip);
-  if (ipWindow && !windowExpired(ipWindow, now) && ipWindow.count >= MAX_ATTEMPTS_PER_IP) {
-    return true;
-  }
-  if (!windowExpired(totalAttempts, now) && totalAttempts.count >= MAX_ATTEMPTS_TOTAL) {
-    return true;
-  }
-  return false;
-}
-
-function pruneAttemptWindows(now: number): void {
-  if (attemptsByIp.size <= MAX_TRACKED_IPS) return;
-  for (const [ip, window] of attemptsByIp) {
-    if (windowExpired(window, now)) attemptsByIp.delete(ip);
-    if (attemptsByIp.size <= MAX_TRACKED_IPS) return;
-  }
-}
-
-function recordAttempt(ip: string, now: number): void {
-  const ipWindow = attemptsByIp.get(ip);
-  if (!ipWindow || windowExpired(ipWindow, now)) {
-    attemptsByIp.set(ip, { count: 1, windowStart: now });
-  } else {
-    ipWindow.count += 1;
-  }
-  if (windowExpired(totalAttempts, now)) {
-    totalAttempts = { count: 1, windowStart: now };
-  } else {
-    totalAttempts.count += 1;
-  }
-  pruneAttemptWindows(now);
-}
-
 /**
  * Spends one pairing attempt.
  *
@@ -158,8 +117,7 @@ export function attemptPairing(
   ip: string,
   now: number = Date.now(),
 ): PairingAttempt {
-  if (isRateLimited(ip, now)) return { status: 'rate_limited' };
-  recordAttempt(ip, now);
+  if (!spendPairingAttempt(ip, now)) return { status: 'rate_limited' };
 
   const code = activeCode;
   if (!code || code.expiresAt <= now) {
@@ -185,15 +143,7 @@ export function attemptPairing(
  */
 export function resetPairingState(): void {
   activeCode = null;
-  attemptsByIp.clear();
-  totalAttempts = { count: 0, windowStart: 0 };
-}
-
-/**
- * The SHA-256 fingerprint of a DER-encoded certificate.
- */
-export function certificateFingerprint(raw: Buffer): string {
-  return new X509Certificate(raw).fingerprint256;
+  resetPairingAttempts();
 }
 
 /** Reads a stored peer token; an empty string means there is none to keep. */
@@ -254,70 +204,6 @@ export function getOrGeneratePeerToken(): string {
   return token;
 }
 
-/**
- * The fingerprint of the certificate a TLS socket was handed, or null when
- * the socket has none to offer.
- */
-export function fingerprintFromSocket(socket: unknown): string | null {
-  const tlsSocket = socket as TLSSocket | undefined;
-  if (!tlsSocket || typeof tlsSocket.getPeerCertificate !== 'function') return null;
-  const certificate = tlsSocket.getPeerCertificate(true) as { raw?: Buffer } | undefined;
-  if (!certificate?.raw) return null;
-  return certificateFingerprint(certificate.raw);
-}
-
-/**
- * The SHA-256 fingerprint of the public key a certificate carries.
- *
- * The pin follows the key and not the certificate: a certificate that is
- * issued again for a new address keeps its key, and the link has to survive
- * that. The format is the one of the certificate fingerprint.
- */
-export function publicKeyPin(rawCertificateDer: Buffer): string {
-  const spki = new X509Certificate(rawCertificateDer).publicKey.export({
-    type: 'spki',
-    format: 'der',
-  });
-  const digest = createHash('sha256').update(spki).digest('hex').toUpperCase();
-  const pairs: string[] = [];
-  for (let i = 0; i < digest.length; i += 2) pairs.push(digest.slice(i, i + 2));
-  return pairs.join(':');
-}
-
-/**
- * The pin of the key a TLS socket was handed, or null when the socket has
- * no certificate to offer.
- */
-export function publicKeyPinFromSocket(socket: unknown): string | null {
-  const tlsSocket = socket as TLSSocket | undefined;
-  if (!tlsSocket || typeof tlsSocket.getPeerCertificate !== 'function') return null;
-  const certificate = tlsSocket.getPeerCertificate(true) as { raw?: Buffer } | undefined;
-  if (!certificate?.raw) return null;
-  try {
-    return publicKeyPin(certificate.raw);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The fingerprint of the certificate this computer serves with, or null when
- * it has none: a server that fell back to plain HTTP has no certificate.
- *
- * The certificate is what tells two computers apart, so it also tells this
- * computer from itself: an address that answers with this very certificate
- * is this very computer.
- */
-function ownCertificateFingerprint(): string | null {
-  const cert = httpsOptions?.cert;
-  if (!cert) return null;
-  try {
-    return certificateFingerprint(new X509Certificate(cert).raw);
-  } catch {
-    return null;
-  }
-}
-
 export interface PairResult {
   ok: boolean;
   config?: PeerConfig;
@@ -340,9 +226,38 @@ interface PeerTokenFailure {
   error: string;
 }
 
+/**
+ * How the credential is asked for: with the code the second computer shows,
+ * or with a click on a second computer that waits in Slave mode.
+ */
+type PairingFlow = 'code' | 'claim';
+
+/**
+ * The header a claim carries. A page in a browser cannot send it to another
+ * computer without asking that computer first, and the server never says
+ * yes, so a page on the network cannot claim a computer on its own.
+ */
+export const CLAIM_HEADER = 'x-rc-setlist-claim';
+
+/** The path, the method and the headers of one request for the credential. */
+function requestShape(
+  flow: PairingFlow,
+  code: string,
+): { path: string; method: string; headers?: Record<string, string> } {
+  if (flow === 'claim') {
+    return {
+      path: '/peer/claim',
+      method: 'POST',
+      headers: { [CLAIM_HEADER]: '1', 'Content-Length': '0' },
+    };
+  }
+  return { path: `/peer/pair?code=${encodeURIComponent(code)}`, method: 'GET' };
+}
+
 function requestPeerToken(
   host: string,
   port: number,
+  flow: PairingFlow,
   code: string,
 ): Promise<PeerTokenResponse | PeerTokenFailure> {
   return new Promise((resolve) => {
@@ -356,8 +271,7 @@ function requestPeerToken(
       {
         host,
         port,
-        path: `/peer/pair?code=${encodeURIComponent(code)}`,
-        method: 'GET',
+        ...requestShape(flow, code),
         rejectUnauthorized: false,
         timeout: 10_000,
       },
@@ -370,7 +284,7 @@ function requestPeerToken(
           body += chunk;
         });
         response.on('end', () => {
-          finish(readPairResponse(response.statusCode, body, fingerprint, keyPin));
+          finish(readPairResponse(response.statusCode, flow, body, fingerprint, keyPin));
         });
         response.on('error', (err: Error) => {
           finish({ ok: false, error: err.message });
@@ -392,14 +306,29 @@ function requestPeerToken(
 }
 
 /**
+ * What a second computer means when it refuses a claim.
+ *
+ * A 404 comes from a computer that does not know the click yet: it pairs
+ * with a code only.
+ */
+const CLAIM_REFUSALS: Readonly<Record<number, string>> = {
+  404: 'that computer cannot be paired by a click',
+  403: 'that computer is already the slave of another master',
+  409: 'that computer is not waiting in Slave mode',
+  429: 'too many attempts on that computer',
+};
+
+/**
  * The sentence a refusal carries.
  *
- * A 404 is the second computer saying that it has no code alive: the code is
- * made on the second computer, so the operator has to press Generate code
- * over there. Every other refusal keeps its own wording.
+ * A 404 to a code is the second computer saying that it has no code alive:
+ * the code is made on the second computer, so the operator has to press
+ * Generate code over there. Every other refusal keeps its own wording.
  */
-function refusalText(statusCode: number | undefined): string {
-  if (statusCode === 404) return 'no active code on that computer';
+function refusalText(statusCode: number | undefined, flow: PairingFlow): string {
+  const claimText = flow === 'claim' ? CLAIM_REFUSALS[statusCode ?? 0] : undefined;
+  if (claimText) return claimText;
+  if (flow === 'code' && statusCode === 404) return 'no active code on that computer';
   return `the pairing request was refused (${statusCode ?? 'no answer'})`;
 }
 
@@ -419,12 +348,13 @@ function readOptionalDirectFields(
 
 function readPairResponse(
   statusCode: number | undefined,
+  flow: PairingFlow,
   body: string,
   fingerprint: string | null,
   keyPin: string | null,
 ): PeerTokenResponse | PeerTokenFailure {
   if (statusCode !== 200) {
-    return { ok: false, error: refusalText(statusCode) };
+    return { ok: false, error: refusalText(statusCode, flow) };
   }
   let parsed: unknown;
   try {
@@ -461,8 +391,29 @@ export async function pair(
   code: string,
   port: number = DEFAULT_PEER_PORT,
 ): Promise<PairResult> {
+  return await pairWith(host, port, 'code', code);
+}
+
+/**
+ * Makes the computer that holds the given host the slave of this one, with
+ * no code: the other computer waits in Slave mode and says yes to the first
+ * master that asks. What it answers is stored the way a pairing is.
+ */
+export async function claim(host: string, port: number = DEFAULT_PEER_PORT): Promise<PairResult> {
+  return await pairWith(host, port, 'claim', '');
+}
+
+/**
+ * Asks for the credential one way or the other, and stores what came back.
+ */
+async function pairWith(
+  host: string,
+  port: number,
+  flow: PairingFlow,
+  code: string,
+): Promise<PairResult> {
   try {
-    const response = await requestPeerToken(host, port, code);
+    const response = await requestPeerToken(host, port, flow, code);
     if (!response.ok) return { ok: false, error: response.error };
     const own = ownCertificateFingerprint();
     if (own !== null && own === response.fingerprint) {
