@@ -92,12 +92,15 @@ function notePeerCommandStatus(payload) {
     unstoppedSlaves.set(key, payload.commandId || '');
     return;
   }
-  if (!unstoppedSlaves.has(key)) return;
-  const sameCommand = unstoppedSlaves.get(key) === payload.commandId;
-  const settled = payload.status === 'confirmed' || payload.status === 'superseded';
-  if (settled && (sameCommand || STOP_CLEARING_TYPES.has(payload.commandType))) {
+  if (unstoppedSlaves.has(key) && settlesStopAlarm(unstoppedSlaves.get(key), payload)) {
     unstoppedSlaves.delete(key);
   }
+}
+
+/** Whether a status ends the open Stop alarm of a slave, as the health bar decides it. */
+function settlesStopAlarm(alarmCommandId, payload) {
+  if (payload.status !== 'confirmed' && payload.status !== 'superseded') return false;
+  return alarmCommandId === payload.commandId || STOP_CLEARING_TYPES.has(payload.commandType);
 }
 
 /** Clears the health bar, except while a slave still has not stopped. */
