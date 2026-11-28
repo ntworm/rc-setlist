@@ -153,7 +153,8 @@ let lastPublishedTargets = '';
 /** Sends the direct target list to every controller when it changed since the last send. */
 export function publishDirectTargets(targets: DirectTarget[]): void {
   const server = bridgeState.wsServer;
-  if (!server) return;
+  // Test doubles of the server may not carry every method.
+  if (!server || typeof server.sendToControllers !== 'function') return;
   const json = JSON.stringify(targets);
   if (json === lastPublishedTargets) return;
   lastPublishedTargets = json;
