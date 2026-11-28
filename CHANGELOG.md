@@ -24,7 +24,8 @@ All notable public changes to Ableton RC Setlist are recorded here.
   answers the phone straight, Stage Control keeps **Stop** and **Play** for the
   slaves it reaches, hides the connection overlay and says _Main computer unreachable —
   Play and Stop go straight to the slaves_. A slave that does not confirm a
-  direct Stop within `1.5 s` shows `SLAVE STILL NOT STOPPED`.
+  direct Stop within `1.5 s`, or that the phone cannot reach, shows
+  `SLAVE STILL NOT STOPPED`; a Stop is never sent to a slave later.
 - **Direct confirmations in the health bar**: a direct confirmation shows
   **Executed** on that computer's tick and covers a later master alert for the
   same command.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FakeSocket, TARGETS, setup, syncAll } from './peer-direct-fixtures.mjs';
+import { FakeSocket, TARGETS, setup, statusOf, syncAll } from './peer-direct-fixtures.mjs';
 
 test('one socket per slave, handshake then sync_confirm, dual path only when all answer', () => {
   const { direct } = setup();
@@ -170,7 +170,7 @@ test('a following slave without a direct target keeps the badge on Single path o
   assert.equal(direct.pathSummary(true), 'none');
 });
 
-test('a master-down Stop waits for a slave whose socket is down, and alarms if it stays down', () => {
+test('a master-down Stop alarms at once for a slave whose socket is down and never goes out later', () => {
   const { direct, statuses, timers } = setup();
   direct.setTargets(TARGETS);
   const [a, b] = FakeSocket.all;
@@ -179,22 +179,18 @@ test('a master-down Stop waits for a slave whose socket is down, and alarms if i
   timers.pending.clear();
   const sent = direct.sendFallback('stop');
   assert.equal(sent.reached, 1);
-  assert.equal(sent.watched, 2);
-  assert.equal(b.sent.length, 0);
+  assert.equal(sent.unreached, 1);
+  assert.equal(statusOf(statuses, sent.commandId, TARGETS[1].key), 'stop_unacked');
   b.open();
   b.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 2 });
-  const flushed = b.sent.find((m) => m.type === 'stop');
-  assert.equal(flushed?.commandId, sent.commandId, 'the queued Stop goes out on reconnect');
+  assert.equal(
+    b.sent.some((m) => m.type === 'stop'),
+    false,
+    'a Stop is never sent to a slave after the press',
+  );
   a.receive({ type: 'direct_ack', commandId: sent.commandId, result: 'confirmed' });
   timers.fireAll();
-  const final = statuses.filter((p) => p.commandId === sent.commandId && p.status !== 'pending');
-  assert.deepEqual(
-    final.map((p) => [p.peerKey, p.status]),
-    [
-      [TARGETS[0].key, 'confirmed'],
-      [TARGETS[1].key, 'stop_unacked'],
-    ],
-  );
+  assert.equal(statusOf(statuses, sent.commandId, TARGETS[0].key), 'confirmed');
 });
 
 test('a fallback Stop the slave fails alarms; an Independent refusal does not', () => {

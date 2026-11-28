@@ -1047,10 +1047,6 @@ function isSlaveLockedState() {
   return lastState?.slaveLock === true;
 }
 
-/**
- * Whether Play, jumps, the count-in, the click, the pre-roll and the
- * quantization may be used here. Stop only needs `canUseTransport()`.
- */
 function isMasterOpen() {
   return Boolean(ws && ws.readyState === WebSocket.OPEN);
 }
@@ -1144,6 +1140,10 @@ function observePeerState(state) {
   });
 }
 
+/**
+ * Whether Play, jumps, the count-in, the click, the pre-roll and the
+ * quantization may be used here. Stop only needs `canUseTransport()`.
+ */
 function canNavigateOrPlay() {
   return canUseTransport() && !isSlaveLockedState();
 }
@@ -1503,8 +1503,6 @@ function connect() {
     try {
       const payload = JSON.parse(e.data);
       if (payload.type === 'handshake_ack') {
-        // The master has the show again: a Stop still waiting for a slave is stale.
-        peerDirect?.clearQueuedStops();
         // Send sync_confirm
         ws.send(JSON.stringify({ type: 'sync_confirm', stateVersion: payload.stateVersion }));
         isSynchronized = true;

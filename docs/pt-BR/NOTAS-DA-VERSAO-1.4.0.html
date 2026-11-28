@@ -144,8 +144,9 @@
         palco mantém <strong>Stop</strong> e <strong>Play</strong> para os slaves que o celular
         ainda alcança, sem a tela de conexão perdida, e diz &quot;Computador principal fora de
         alcance — Play e Stop vão direto aos slaves&quot;. Saltos esperam o master, porque só o
-        master sabe onde uma música cai em cada slave. Um slave que não confirma um Stop direto em
-        <code>1,5 s</code> mostra <code>SLAVE AINDA NÃO PAROU</code>.
+        master sabe onde uma música cai em cada slave. Um slave que o celular não alcança mostra
+        <code>SLAVE AINDA NÃO PAROU</code> na hora, e um que não confirma um Stop direto em
+        <code>1,5 s</code> também; um Stop nunca é enviado a um slave depois.
       </li>
       <li>
         <strong>Confirmações diretas.</strong> A confirmação direta de um slave mostra

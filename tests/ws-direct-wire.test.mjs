@@ -138,9 +138,7 @@ test('direct handshake_ack is minimal, rtt_ping answers browsers and direct phon
     const e1 = [await errAt(dir, 'e-ns'), await errAt(peer, 'rp-p')];
     eq(e1, ['not_synchronized', 'unauthorized']);
     eq(await msgBy(ctrl, (m) => m.type === 'rtt_pong'), { type: 'rtt_pong', t0: 12.5 });
-    const dPong = await msgBy(dir, (m) => m.type === 'rtt_pong');
-    eq({ type: dPong.type, t0: dPong.t0 }, { type: 'rtt_pong', t0: 12.5 });
-    is(typeof dPong.transportSeq, 'number');
+    eq(await msgBy(dir, (m) => m.type === 'rtt_pong'), { type: 'rtt_pong', t0: 12.5 });
     const [dAck, bAck] = [(await syncWs(dir, 'd-1')).ack, (await syncWs(ctrl, 'b-1')).ack];
     await syncWs(view, 'v-1');
     is(!('state' in dAck) && typeof dAck.transportSeq === 'number', true);

@@ -997,9 +997,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<voi
       }
 
       if (msg.type === 'rtt_ping') {
-        // A direct phone also learns how far this slave's transport has gone.
-        const seq = isDirectConnection ? { transportSeq: getLastExecutedTransportSeq() } : {};
-        ws.send(JSON.stringify({ type: 'rtt_pong', t0: msg.t0, ...seq }));
+        ws.send(JSON.stringify({ type: 'rtt_pong', t0: msg.t0 }));
         return;
       }
 

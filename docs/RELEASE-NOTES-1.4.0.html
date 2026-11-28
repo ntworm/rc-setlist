@@ -141,8 +141,9 @@
         show, Stage Control keeps <strong>Stop</strong> and <strong>Play</strong> for the slaves the
         phone still reaches, without the connection overlay, and says &quot;Main computer
         unreachable — Play and Stop go straight to the slaves&quot;. Jumps wait for the master,
-        because only the master knows where a song lands on each slave. A slave that does not
-        confirm a direct Stop within <code>1.5 s</code> shows <code>SLAVE STILL NOT STOPPED</code>.
+        because only the master knows where a song lands on each slave. A slave the phone cannot
+        reach shows <code>SLAVE STILL NOT STOPPED</code> at once, and one that does not confirm a
+        direct Stop within <code>1.5 s</code> shows it too; a Stop is never sent to a slave later.
       </li>
       <li>
         <strong>Direct confirmations.</strong> A slave&#39;s direct confirmation shows

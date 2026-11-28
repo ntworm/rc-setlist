@@ -490,10 +490,10 @@ computer unreachable — Play and Stop go straight to the slaves". Jumps need th
 master, because only the master knows where a song lands on each slave.
 In this mode the phone moves only the slaves: if only the phone lost the
 master and the master still plays, stop the master on the computer itself. A
-slave that is down when you hold Stop gets that Stop if it answers again within
-30 s and has run nothing newer meanwhile. The Stop is dropped after 30 s, after
-a newer Play from this phone, or when that slave took a newer Play or jump from
-the master or from another phone while it was out of reach of this one.
+Stop goes only to the slaves the phone reaches at that moment: a slave that is
+out of reach shows `SLAVE STILL NOT STOPPED` at once, and the Stop is not sent
+to it later, so it can never stop a slave that plays on purpose by then. Stop
+that slave on its own computer, or hold Stop again once it answers.
 
 The direct path needs two things on each slave: a pairing made with RC Setlist
 1.3.0 or later (a slave paired before that stays on the master path; unpair it

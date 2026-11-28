@@ -92,3 +92,11 @@ export function syncAll() {
     s.receive({ type: 'handshake_ack', stateVersion: 7, linkProtocol: 2 });
   }
 }
+
+/** The last non-pending status the health bar got for one command on one slave. */
+export function statusOf(statuses, commandId, peerKey) {
+  const final = statuses.filter(
+    (p) => p.commandId === commandId && p.peerKey === peerKey && p.status !== 'pending',
+  );
+  return final.length > 0 ? final[final.length - 1].status : null;
+}
