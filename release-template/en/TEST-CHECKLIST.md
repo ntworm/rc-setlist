@@ -1,4 +1,4 @@
-# Release checklist — RC Setlist 1.3.0
+# Release checklist — RC Setlist 1.4.0
 
 Use a copy of a Live Set and a **trusted local network / LAN**. Do not perform
 the first test during a real show.
@@ -14,9 +14,9 @@ the first test during a real show.
       `via RC Bridge 1.0.0 on port 11020`.
 - [ ] With a stock AbletonOSC selected instead, the OSC line reads
       `via AbletonOSC on port 11000` and the transport still works.
-- [ ] `RC-Setlist-1.3.0.ablx` installs without errors.
+- [ ] `RC-Setlist-1.4.0.ablx` installs without errors.
 - [ ] With clean data, the first **Start** creates the default profile and starts the server without a persistence error.
-- [ ] **Extensions > RC Setlist** opens the correct panel and shows version 1.3.0.
+- [ ] **Extensions > RC Setlist** opens the correct panel and shows version 1.4.0.
 
 ## Language
 
@@ -81,7 +81,7 @@ TEST 02 > CHORUS
 
 - [ ] When a slave has two network interfaces on the same subnet, **Ready to
       pair** shows an address that answers.
-- [ ] Master and slave run 1.3.0; each link row reaches **OK** after the
+- [ ] Master and slave run 1.4.0; each link row reaches **OK** after the
       20 s warm-up.
 - [ ] Unplugging the network cable turns the link **DOWN** within 3 s and opens
       the full-screen alarm; **Stop** works above it and **Dismiss alarm**
@@ -95,8 +95,15 @@ TEST 02 > CHORUS
       slave.
 - [ ] In **Independent**, the master shows the **Independent** tag and sends
       nothing to that slave, and Stage Control on the slave navigates on its own.
-- [ ] With a 1.2.x computer paired, the 1.3.0 computer shows **DIFFERENT
+- [ ] With a 1.2.x computer paired, the 1.4.0 computer shows **DIFFERENT
       VERSIONS** and no command passes between them.
+- [ ] With every slave's certificate on the phone, a controller phone on the
+      master shows **Dual path**; a Play or jump from the phone runs once on
+      every slave.
+- [ ] Without one slave's certificate on the phone, the phone shows **Single
+      path only** and commands still reach that slave through the master.
+- [ ] Quitting RC Setlist on the master while playing: the phone says _Main
+      computer lost_ and a held **Stop** stops every slave it reaches.
 
 ## Approval
 

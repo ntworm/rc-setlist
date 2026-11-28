@@ -1,7 +1,7 @@
 # RC Setlist
 
 [![PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-orange)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.0-f97316)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-f97316)](CHANGELOG.md)
 [![CI](https://github.com/ntworm/rc-setlist/actions/workflows/ci.yml/badge.svg)](https://github.com/ntworm/rc-setlist/actions/workflows/ci.yml)
 
 **English** · [Português (Brasil)](README.pt-BR.md)
@@ -32,7 +32,7 @@ until it is exercised on real macOS hardware.
 
 ## Install
 
-1. Download `RC-Setlist-1.3.0.ablx` and the installation kit from the
+1. Download `RC-Setlist-1.4.0.ablx` and the installation kit from the
    [latest release](https://github.com/ntworm/rc-setlist/releases/latest).
 2. Install RC Bridge from the kit: run `Install-RC-Bridge.cmd` (Windows) or
    `Install RC Bridge.command` (macOS), then choose RCBridge as a Control
@@ -134,6 +134,18 @@ Turn Ableton Link on and Start Stop Sync off on every computer, and run the same
 RC Setlist version on all of them. Details are in the
 [user guide](docs/USER-GUIDE.md).
 
+## What is new in 1.4.0
+
+Full details in the [1.4.0 release notes](docs/RELEASE-NOTES-1.4.0.md).
+
+- **The phone's second path.** A controller phone on the master also talks
+  straight to every paired slave. Each command goes through the master and
+  straight to each slave with the same id, and each slave runs it once.
+- **Dual path / Single path only.** A badge under the transport says whether
+  the master and every slave answer the phone.
+- **Stop without the master.** If the master drops, the phone keeps Stop and
+  Play for the slaves it still reaches.
+
 ## What is new in 1.3.0
 
 Full details in the [1.3.0 release notes](docs/RELEASE-NOTES-1.3.0.md), which
@@ -165,6 +177,7 @@ also cover the 1.2.1 fixes.
 - [User guide](docs/USER-GUIDE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Frequently asked questions](docs/FAQ.md)
+- [What is new in 1.4.0](docs/RELEASE-NOTES-1.4.0.md)
 - [What is new in 1.3.0](docs/RELEASE-NOTES-1.3.0.md)
 - [What is new in 1.2.1](docs/RELEASE-NOTES-1.2.1.md)
 - [What is new in 1.2.0](docs/RELEASE-NOTES-1.2.0.md)
@@ -190,7 +203,7 @@ Building from source needs Node.js 24.16.0 or newer, in the Node 24 LTS line;
 end users install the `.ablx` and do not need Node.js.
 
 The installation kit is built with `npm run package:kit`. It writes
-`release-candidates/RC-Setlist-1.3.0-Installation-Kit.zip` with the `.ablx`,
+`release-candidates/RC-Setlist-1.4.0-Installation-Kit.zip` with the `.ablx`,
 the `START-HERE.html` page, the `README.txt` instructions, the `RC-Bridge/`
 installers, the 0.x migration scripts and the documentation folders `en/` and
 `pt-BR/`.

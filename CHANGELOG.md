@@ -4,6 +4,31 @@ All notable public changes to Ableton RC Setlist are recorded here.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-28
+
+### Added
+
+- **Phone direct path to every slave**: a controller phone on the master opens
+  one WebSocket straight to each paired slave that handed out a direct token
+  (a pairing made with 1.3.0 or later) and does not run in Independent. The
+  master sends the phone `direct_targets` with those slaves and, for every
+  play, stop, jump or panic the phone sent, a `command_ack` with the wire form,
+  the transport sequence and the time left. The phone repeats the command to
+  each slave with the same id; a slave that hears it over both paths runs it
+  once. With one master and several slaves the phone keeps one direct
+  connection per slave.
+- **Dual path / Single path only badge**: Stage Control on a controller shows
+  **Dual path** when the master and every direct slave answer and **Single path
+  only** when one of them does not. Read-only pages never open the direct path.
+- **Stop and Play without the master**: when the master drops and a slave still
+  answers the phone straight, Stage Control keeps **Stop** and **Play** for the
+  slaves it reaches, hides the connection overlay and says _Main computer lost —
+  Play and Stop go straight to the slaves_. A slave that does not confirm a
+  direct Stop within `1.5 s` shows `SLAVE STILL NOT STOPPED`.
+- **Direct confirmations in the health bar**: a direct confirmation shows
+  **Executed** on that computer's tick and covers a later master alert for the
+  same command.
+
 ## [1.3.0] - 2026-11-25
 
 ### Added

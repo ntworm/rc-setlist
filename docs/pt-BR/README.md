@@ -4,6 +4,7 @@
 - [English documentation](../README.md)
 - [Primeiros passos](PRIMEIROS-PASSOS.md)
 - [Instalação](INSTALL.md)
+- [O que há de novo na versão 1.4.0](NOTAS-DA-VERSAO-1.4.0.md)
 - [O que há de novo na versão 1.3.0](NOTAS-DA-VERSAO-1.3.0.md)
 - [O que há de novo na versão 1.2.1](NOTAS-DA-VERSAO-1.2.1.md)
 - [O que há de novo na versão 1.2.0](NOTAS-DA-VERSAO-1.2.0.md)
