@@ -195,7 +195,25 @@ test('a direct socket answers the liveness ping', async () => {
   assert.equal(pong?.t0, 42);
 });
 
+test('a read-only page gets no direct targets', async () => {
+  const ws = new WebSocket(`wss://127.0.0.1:${serverPort()}/ws`, { rejectUnauthorized: false });
+  const messages = collectJson(ws);
+  await openSocket(ws);
+  ws.send(JSON.stringify({ type: 'handshake', clientId: 'read-only-phone' }));
+  await waitFor(() => messages.find((m) => m.type === 'handshake_ack'), 5000);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(
+    messages.some((m) => m.type === 'direct_targets' || m.type === 'command_ack'),
+    false,
+  );
+  ws.terminate();
+});
+
 test('with the master gone, a direct stop still reaches every slave', async () => {
+  // The master really goes away: its links and its server stop.
+  ctx.phone.terminate();
+  stopPeerLink();
+  await stopServer();
   const commandId = 'direct-phone-stop-only';
   for (const d of ctx.direct) {
     d.ws.send(JSON.stringify({ type: 'stop', commandId }));

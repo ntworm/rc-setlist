@@ -1058,7 +1058,11 @@ function isMasterOpen() {
 /** Whether a slave still answers straight while the master is gone. */
 function hasDirectFallbackPath() {
   return Boolean(
-    directControllerEligible && !isMasterOpen() && lastState && peerDirect?.hasOpenDirectSocket(),
+    // The master counts only once it answers as a controller again.
+    directControllerEligible &&
+    !(isMasterOpen() && isController) &&
+    lastState &&
+    peerDirect?.hasOpenDirectSocket(),
   );
 }
 
@@ -1489,6 +1493,8 @@ function connect() {
     try {
       const payload = JSON.parse(e.data);
       if (payload.type === 'handshake_ack') {
+        // The master has the show again: a Stop still waiting for a slave is stale.
+        peerDirect?.clearQueuedStops();
         // Send sync_confirm
         ws.send(JSON.stringify({ type: 'sync_confirm', stateVersion: payload.stateVersion }));
         isSynchronized = true;

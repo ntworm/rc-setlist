@@ -22,6 +22,8 @@
   const MAX_REMEMBERED = 512;
   const FALLBACK_TYPES = new Set(['play', 'stop']);
   const CONFIRMED_RESULTS = new Set(['confirmed', 'late_confirmed']);
+  // The link protocol this page speaks; a slave on another one gets nothing straight.
+  const LINK_PROTOCOL = 2;
 
   /** Brackets an IPv6 literal so it can sit before a port in a URL. */
   function formatWsHost(host) {
@@ -126,12 +128,20 @@
   }
 
   function onHandshakeAck(ctx, entry, socket, msg) {
-    socket.send(JSON.stringify({ type: 'sync_confirm', stateVersion: msg.stateVersion }));
+    if (msg.linkProtocol !== LINK_PROTOCOL) {
+      dropStale(ctx, entry);
+      return;
+    }
+    try {
+      socket.send(JSON.stringify({ type: 'sync_confirm', stateVersion: msg.stateVersion }));
+      if (entry.queuedStop) socket.send(JSON.stringify(entry.queuedStop));
+    } catch {
+      // The Stop stays queued; the close handler reconnects.
+      return;
+    }
+    entry.queuedStop = null;
     entry.synced = true;
     entry.attempts = 0;
-    const queued = entry.queuedStop;
-    entry.queuedStop = null;
-    if (queued) socket.send(JSON.stringify(queued));
     ctx.onStatusChange();
   }
 
@@ -288,6 +298,15 @@
     ctx.fallbacks.set(key, { timer, commandType });
   }
 
+  /**
+   * Forgets the Stops waiting for a slave to answer again. A newer Play, or a
+   * master that took the show back, makes them stale: sent later they would
+   * stop a slave that is playing on purpose.
+   */
+  function clearQueuedStops(ctx) {
+    for (const entry of ctx.entries.values()) entry.queuedStop = null;
+  }
+
   function setTargets(ctx, rawTargets, followingCount) {
     const next = new Map(readTargets(rawTargets).map((t) => [t.key, t]));
     ctx.followingCount =
@@ -328,7 +347,7 @@
     if (typeof ack.deadlineMs !== 'number') return null;
     const sentAt = ctx.sentAt.get(ack.commandId);
     if (sentAt === undefined) return ack.deadlineMs;
-    return Math.round(ack.deadlineMs - (ctx.now() - sentAt));
+    return Math.round(ack.deadlineMs - Math.max(0, ctx.now() - sentAt));
   }
 
   function forwardAck(ctx, ack) {
@@ -336,6 +355,7 @@
     const wireType = ack.wireCommand.type;
     if (typeof wireType !== 'string') return 0;
     remember(ctx.commandTypes, ack.commandId, commandTypeOf(wireType));
+    clearQueuedStops(ctx);
     const ttlMs = remainingTtl(ctx, ack);
     // Never hand a slave a command whose time ran out on the way back.
     if (ttlMs !== null && ttlMs <= 0) return 0;
@@ -350,18 +370,22 @@
     remember(ctx.commandTypes, commandId, type);
     const ttlMs = type === 'stop' ? null : FALLBACK_TTL_MS;
     const frame = buildDirectFrame({ type }, commandId, ttlMs, null);
+    if (type === 'play') clearQueuedStops(ctx);
     const reached = sendToSynced(ctx, frame);
     const watched = [...reached];
     if (type === 'stop') {
-      // A slave whose socket is down gets the Stop as soon as it answers again,
+      // A slave this Stop did not reach gets it as soon as it answers again,
       // and alarms if it does not answer in time.
+      const reachedKeys = new Set(reached.map((t) => t.key));
       for (const entry of ctx.entries.values()) {
-        if (entry.synced && entry.socket) continue;
+        if (reachedKeys.has(entry.target.key)) continue;
         entry.queuedStop = frame;
         watched.push(entry.target);
       }
     }
     for (const target of watched) {
+      // A newer command for this slave replaces the alarm of the older one.
+      clearFallbacksFor(ctx, target.key);
       ctx.onCommandStatus(peerEvent(target, commandId, type, 'pending'));
       armFallbackTimeout(ctx, target, commandId, type);
     }
@@ -433,6 +457,7 @@
       },
       noteSent: (commandId) => noteSent(ctx, commandId),
       forwardAck: (ack) => forwardAck(ctx, ack),
+      clearQueuedStops: () => clearQueuedStops(ctx),
       sendFallback: (type) => sendFallback(ctx, type),
       hasOpenDirectSocket: () => syncedCount(ctx) > 0,
       targetCount: () => ctx.entries.size,

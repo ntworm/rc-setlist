@@ -89,7 +89,7 @@ function setup() {
 function syncAll() {
   for (const s of FakeSocket.all) {
     s.open();
-    s.receive({ type: 'handshake_ack', stateVersion: 7 });
+    s.receive({ type: 'handshake_ack', stateVersion: 7, linkProtocol: 2 });
   }
 }
 
@@ -100,14 +100,14 @@ test('one socket per slave, handshake then sync_confirm, dual path only when all
   assert.equal(FakeSocket.all[0].url, 'wss://10.0.0.2:4444/ws?token=tok-a');
   assert.equal(direct.pathSummary(true), 'single');
   FakeSocket.all[0].open();
-  FakeSocket.all[0].receive({ type: 'handshake_ack', stateVersion: 7 });
+  FakeSocket.all[0].receive({ type: 'handshake_ack', stateVersion: 7, linkProtocol: 2 });
   assert.deepEqual(
     FakeSocket.all[0].sent.map((m) => m.type),
     ['handshake', 'sync_confirm'],
   );
   assert.equal(direct.pathSummary(true), 'single');
   FakeSocket.all[1].open();
-  FakeSocket.all[1].receive({ type: 'handshake_ack', stateVersion: 7 });
+  FakeSocket.all[1].receive({ type: 'handshake_ack', stateVersion: 7, linkProtocol: 2 });
   assert.equal(direct.pathSummary(true), 'dual');
   assert.equal(direct.pathSummary(false), 'single');
   assert.equal(direct.hasOpenDirectSocket(), true);
@@ -266,14 +266,14 @@ test('a master-down Stop waits for a slave whose socket is down, and alarms if i
   direct.setTargets(TARGETS);
   const [a, b] = FakeSocket.all;
   a.open();
-  a.receive({ type: 'handshake_ack', stateVersion: 1 });
+  a.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 2 });
   timers.pending.clear();
   const sent = direct.sendFallback('stop');
   assert.equal(sent.reached, 1);
   assert.equal(sent.watched, 2);
   assert.equal(b.sent.length, 0);
   b.open();
-  b.receive({ type: 'handshake_ack', stateVersion: 1 });
+  b.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 2 });
   const flushed = b.sent.find((m) => m.type === 'stop');
   assert.equal(flushed?.commandId, sent.commandId, 'the queued Stop goes out on reconnect');
   a.receive({ type: 'direct_ack', commandId: sent.commandId, result: 'confirmed' });
@@ -391,4 +391,69 @@ test('an ack that came back late is forwarded with the time left, or not at all'
     2,
     'a stop has no deadline and always goes',
   );
+});
+
+test('a queued Stop is dropped by a newer Play or by the master taking the show back', () => {
+  const { direct, timers } = setup();
+  direct.setTargets(TARGETS);
+  const [a, b] = FakeSocket.all;
+  a.open();
+  a.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 2 });
+  direct.sendFallback('stop');
+  direct.sendFallback('play');
+  b.open();
+  b.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 2 });
+  assert.equal(
+    b.sent.some((m) => m.type === 'stop'),
+    false,
+    'a Stop older than a Play never reaches the slave',
+  );
+  // The slave drops again, a Stop waits for it, then the master relays a Play.
+  timers.pending.clear();
+  b.drop();
+  direct.sendFallback('stop');
+  direct.forwardAck({
+    commandId: 'm-1',
+    transportSeq: 9,
+    deadlineMs: 800,
+    wireCommand: { type: 'play' },
+  });
+  const retry = [...timers.pending.values()].find((t) => t.ms === 1000);
+  retry.fn();
+  const c = FakeSocket.all.at(-1);
+  assert.notEqual(c, b, 'the slave reconnects on a new socket');
+  c.open();
+  c.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 2 });
+  assert.equal(
+    c.sent.some((m) => m.type === 'stop'),
+    false,
+    'a master Play clears the queued Stop',
+  );
+});
+
+test('a slave on another link protocol is never synced', () => {
+  const { direct } = setup();
+  direct.setTargets([TARGETS[0]]);
+  const [a] = FakeSocket.all;
+  a.open();
+  a.receive({ type: 'handshake_ack', stateVersion: 1, linkProtocol: 1 });
+  assert.equal(a.closed, true);
+  assert.equal(direct.hasOpenDirectSocket(), false);
+  assert.equal(
+    a.sent.some((m) => m.type === 'sync_confirm'),
+    false,
+  );
+});
+
+test('a Stop the socket fails to write is queued for that slave', () => {
+  const { direct } = setup();
+  direct.setTargets(TARGETS);
+  syncAll();
+  const [, b] = FakeSocket.all;
+  b.send = () => {
+    throw new Error('socket closing');
+  };
+  const sent = direct.sendFallback('stop');
+  assert.equal(sent.reached, 1);
+  assert.equal(sent.watched, 2);
 });

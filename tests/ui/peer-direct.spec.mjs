@@ -33,7 +33,14 @@ async function startFakeSlave({ silent = false } = {}) {
       const msg = JSON.parse(String(raw));
       received.push(msg);
       if (msg.type === 'handshake') {
-        socket.send(JSON.stringify({ type: 'handshake_ack', stateVersion: 1, transportSeq: 0 }));
+        socket.send(
+          JSON.stringify({
+            type: 'handshake_ack',
+            stateVersion: 1,
+            transportSeq: 0,
+            linkProtocol: 2,
+          }),
+        );
       } else if (typeof msg.commandId === 'string' && !silent) {
         socket.send(
           JSON.stringify({ type: 'direct_ack', commandId: msg.commandId, result: 'confirmed' }),
