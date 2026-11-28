@@ -8,6 +8,7 @@
 // sent, the wire form the slaves receive (`command_ack`). The phone repeats that
 // command to each slave with the same id, so a slave that hears it twice runs
 // it once. With the master gone, Stop and Play still reach every slave.
+// The pure frame and target helpers live in peer-direct-wire.js, loaded first.
 
 (function peerDirectModule(globalScope) {
   'use strict';
@@ -23,78 +24,20 @@
   const QUEUED_STOP_MAX_MS = 30_000;
   // A slave on another link protocol is tried again this rarely, until it is updated.
   const MISMATCH_RETRY_MS = 60_000;
-  const MAX_REMEMBERED = 512;
   const FALLBACK_TYPES = new Set(['play', 'stop']);
   const CONFIRMED_RESULTS = new Set(['confirmed', 'late_confirmed']);
   // The link protocol this page speaks; a slave on another one gets nothing straight.
   const LINK_PROTOCOL = 2;
-
-  /** Brackets an IPv6 literal so it can sit before a port in a URL. */
-  function formatWsHost(host) {
-    const text = String(host || '');
-    return text.includes(':') && !text.startsWith('[') ? `[${text}]` : text;
-  }
-
-  /** The identity of a target: a change in any part means a new socket. */
-  function targetSignature(target) {
-    return `${target.key}|${target.host}|${target.port}|${target.directToken}`;
-  }
-
-  function isValidTarget(t) {
-    return Boolean(
-      t &&
-      typeof t.key === 'string' &&
-      t.key !== '' &&
-      typeof t.host === 'string' &&
-      t.host !== '' &&
-      Number.isInteger(t.port) &&
-      t.port > 0 &&
-      t.port <= 65535 &&
-      typeof t.directToken === 'string' &&
-      t.directToken !== '',
-    );
-  }
-
-  /** Keeps only well-formed targets from a `direct_targets` frame. */
-  function readTargets(raw) {
-    return Array.isArray(raw) ? raw.filter(isValidTarget) : [];
-  }
-
-  /** The command name the health bar shows for a wire command type. */
-  function commandTypeOf(wireType) {
-    return wireType === 'jump_time' ? 'jump' : wireType;
-  }
-
-  /** Remembers a value in a Map that never grows past `MAX_REMEMBERED` entries. */
-  function remember(map, key, value) {
-    map.delete(key);
-    map.set(key, value);
-    while (map.size > MAX_REMEMBERED) map.delete(map.keys().next().value);
-  }
-
-  /**
-   * Builds the frame a slave receives straight from the phone. The fields the
-   * slave refuses when empty are left out instead of sent as null.
-   */
-  function buildDirectFrame(wireCommand, commandId, ttlMs, transportSeq) {
-    const frame = { ...wireCommand, commandId };
-    delete frame.ttlMs;
-    delete frame.transportSeq;
-    if (typeof ttlMs === 'number' && ttlMs > 0) frame.ttlMs = ttlMs;
-    if (Number.isInteger(transportSeq) && transportSeq > 0) frame.transportSeq = transportSeq;
-    return frame;
-  }
-
-  /**
-   * Says how many paths a controller phone has to the slaves: `dual` when the
-   * master and every following slave answer straight, `single` when one of them
-   * does not, `none` when there is no following slave. A following slave that
-   * has no direct target (paired before 1.3.0) counts as one that does not answer.
-   */
-  function summarizePaths(followingCount, syncedCount, masterOpen) {
-    if (followingCount === 0) return 'none';
-    return masterOpen && syncedCount >= followingCount ? 'dual' : 'single';
-  }
+  const {
+    buildDirectFrame,
+    commandTypeOf,
+    formatWsHost,
+    peerEvent,
+    readTargets,
+    remember,
+    summarizePaths,
+    targetSignature,
+  } = globalScope.RcPeerDirectWire;
 
   /**
    * The badge of the page: like `summarizePaths`, and `dual` also needs the
@@ -103,19 +46,6 @@
   function pathSummary(ctx, masterOpen, masterLinksUp = true) {
     const following = Math.max(ctx.followingCount, ctx.entries.size);
     return summarizePaths(following, syncedCount(ctx), masterOpen && masterLinksUp);
-  }
-
-  function peerEvent(target, commandId, commandType, status, reason) {
-    return {
-      type: 'peer_command_status',
-      peerKey: target.key,
-      host: target.host,
-      port: target.port,
-      commandId,
-      commandType,
-      status,
-      ...(reason ? { reason } : {}),
-    };
   }
 
   function openSocket(ctx, entry) {
@@ -148,7 +78,8 @@
     }
     entry.protocolMismatch = false;
     const queued = entry.queuedStop;
-    const fresh = queued && ctx.now() - queued.at <= QUEUED_STOP_MAX_MS;
+    const fresh = queued && isQueuedStopFresh(ctx, queued, msg.transportSeq);
+    noteSlaveSeq(entry, msg.transportSeq);
     try {
       socket.send(JSON.stringify({ type: 'sync_confirm', stateVersion: msg.stateVersion }));
       if (fresh) socket.send(JSON.stringify(queued.frame));
@@ -160,6 +91,23 @@
     entry.synced = true;
     entry.attempts = 0;
     ctx.onStatusChange();
+  }
+
+  /** Remembers how far a slave's transport has gone, from any frame that says so. */
+  function noteSlaveSeq(entry, seq) {
+    if (Number.isInteger(seq) && seq >= 0) entry.lastSeq = Math.max(entry.lastSeq ?? 0, seq);
+  }
+
+  /**
+   * Whether a Stop that waited for this slave still means something. It goes
+   * out only within 30 s of the press, and only when the slave ran nothing
+   * newer meanwhile: a slave whose transport moved on took a Play or a jump
+   * from the master or from another phone after the Stop was pressed.
+   */
+  function isQueuedStopFresh(ctx, queued, slaveSeq) {
+    if (ctx.now() - queued.at > QUEUED_STOP_MAX_MS) return false;
+    if (queued.seq === null || !Number.isInteger(slaveSeq)) return true;
+    return slaveSeq <= queued.seq;
   }
 
   function onSocketMessage(ctx, entry, socket, event) {
@@ -174,7 +122,9 @@
     }
     if (!msg) return;
     if (msg.type === 'handshake_ack') onHandshakeAck(ctx, entry, socket, msg);
+    else if (msg.type === 'rtt_pong') noteSlaveSeq(entry, msg.transportSeq);
     else if (msg.type === 'direct_ack' && typeof msg.commandId === 'string') {
+      noteSlaveSeq(entry, msg.transportSeq);
       onDirectAck(ctx, entry.target, msg);
     }
   }
@@ -348,6 +298,7 @@
         retryTimer: null,
         lastSeen: 0,
         queuedStop: null,
+        lastSeq: null,
         protocolMismatch: false,
       };
       ctx.entries.set(key, entry);
@@ -399,7 +350,7 @@
       const reachedKeys = new Set(reached.map((t) => t.key));
       for (const entry of ctx.entries.values()) {
         if (reachedKeys.has(entry.target.key)) continue;
-        entry.queuedStop = { frame, at: ctx.now() };
+        entry.queuedStop = { frame, at: ctx.now(), seq: entry.lastSeq };
         watched.push(entry.target);
       }
     }

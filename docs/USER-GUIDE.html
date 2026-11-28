@@ -750,7 +750,9 @@ Song B [bpm 96]</code></pre>
       because only the master knows where a song lands on each slave. In this mode the phone moves
       only the slaves: if only the phone lost the master and the master still plays, stop the master
       on the computer itself. A slave that is down when you hold Stop gets that Stop if it answers
-      again within 30 s; after that, or after a newer Play, the Stop is dropped.
+      again within 30 s and has run nothing newer meanwhile. The Stop is dropped after 30 s, after a
+      newer Play from this phone, or when that slave took a newer Play or jump from the master or
+      from another phone while it was out of reach of this one.
     </p>
     <p>
       The direct path needs two things on each slave: a pairing made with RC Setlist 1.3.0 or later

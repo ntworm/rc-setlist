@@ -501,7 +501,10 @@ master sabe onde uma música cai em cada slave.
 Nesse modo o celular move só os slaves: se só o celular perdeu o master e o
 master segue tocando, pare o master no próprio computador. Um slave que está
 fora do ar quando você segura Stop recebe esse Stop se voltar a responder em
-até 30 s; depois disso, ou depois de um Play mais novo, o Stop é descartado.
+até 30 s e não executou nada mais novo nesse meio tempo. O Stop é descartado
+depois de 30 s, depois de um Play mais novo deste celular, ou quando esse slave
+recebeu um Play ou salto mais novo do master ou de outro celular enquanto estava
+fora do alcance deste.
 
 O caminho direto precisa de duas coisas em cada slave: um pareamento feito com
 o RC Setlist 1.3.0 ou mais novo (um slave pareado antes fica só no caminho do

@@ -39,14 +39,15 @@ import {
 
 const PHONE_ORIGIN = 'https://192.168.1.10:4444';
 const PHONE_MODULE = path.join(import.meta.dirname, '..', 'static', 'setlist', 'peer-direct.js');
+const PHONE_WIRE = path.join(import.meta.dirname, '..', 'static', 'setlist', 'peer-direct-wire.js');
 
 /** The phone's direct-path module, as Stage Control loads it, on Node's WebSocket. */
 function createPhoneModule(statuses) {
   const context = { setTimeout, clearTimeout, console, globalThis: null };
   context.globalThis = context;
-  vm.runInNewContext(fs.readFileSync(PHONE_MODULE, 'utf8'), context, {
-    filename: 'peer-direct.js',
-  });
+  for (const file of [PHONE_WIRE, PHONE_MODULE]) {
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), context, { filename: path.basename(file) });
+  }
   class NodePhoneSocket {
     constructor(url) {
       return new WebSocket(url, { rejectUnauthorized: false, headers: { origin: PHONE_ORIGIN } });
