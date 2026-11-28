@@ -39,6 +39,7 @@ import {
   stopPeerDiscovery,
 } from '../src/runtime/peer-discovery.ts';
 import { createHttpRequestListener, setPeerToken } from '../src/server/http.ts';
+import { setCredentialRotator } from '../src/server/http-peer.ts';
 import { pairFailureText } from '../src/ui/peer-pair-text.ts';
 import {
   parsePeerAction,
@@ -236,6 +237,19 @@ test('a pairing the slave cannot write down hands out no credential', async (t) 
   const texts = ['the pairing could not be stored on that computer'];
   assert.match(pairFailureText('h', texts[0], 'en'), /could not store the pairing/);
   assert.match(pairFailureText('h', texts[0], 'pt-BR'), /não conseguiu salvar/);
+});
+
+test('a claim whose credentials cannot be replaced hands out nothing and pairs nobody', async (t) => {
+  freshStorage(t);
+  setOwnPeerRole('slave');
+  const port = await startServer(t);
+  setCredentialRotator(() => false);
+  t.after(() => setCredentialRotator(null));
+  const answer = await send(port);
+  assert.equal(answer.status, 500);
+  assert.doesNotMatch(answer.body, new RegExp(PEER_TOKEN));
+  assert.equal(readSlaveRole(), null, 'the role went back to nobody');
+  assert.equal(isClaimable(true), true, 'the slave still waits for a master');
 });
 
 test('the master reads every refusal of a claim in its language', async (t) => {

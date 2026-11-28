@@ -3,7 +3,7 @@ import type { TLSSocket } from 'node:tls';
 import { URL as NodeURL } from 'node:url';
 import { attemptPairing, CLAIM_HEADER } from '../runtime/pairing.js';
 import { attemptPeerClaim, masterAddressOf } from '../runtime/peer-claim.js';
-import { writeSlaveRole } from '../preferences.js';
+import { clearSlaveRole, readSlaveRole, writeSlaveRole } from '../preferences.js';
 import { isStrictNonLoopbackIpv4, isValidScopedToken } from '../util/helpers.js';
 
 let peerToken = '';
@@ -74,18 +74,25 @@ export function handlePeerPair(req: http.IncomingMessage, res: http.ServerRespon
 }
 
 /**
- * Writes down the master that paired and hands it the credential. A role
- * that could not be written is no pairing: the credential stays here, or the
- * master would hold it while this computer believed it was nobody's slave.
+ * Writes down the master that paired, replaces the credentials and hands it
+ * the new ones.
+ *
+ * The role is written first: a role that could not be written is no pairing,
+ * and nothing has been dropped yet, so the master this computer already has
+ * keeps working. When the credentials then cannot be replaced, the role goes
+ * back to what it was and nothing is handed out.
  */
 function answerPaired(res: http.ServerResponse, rawAddr: string): void {
-  if (rotateCredentials && !rotateCredentials()) {
-    refuse(res, 500, 'the credential could not be replaced on this computer\n');
-    return;
-  }
+  const previous = readSlaveRole();
   const role = { masterAddress: masterAddressOf(rawAddr), pairedAt: new Date().toISOString() };
   if (!writeSlaveRole(role)) {
     refuse(res, 500, 'the pairing could not be stored on this computer\n');
+    return;
+  }
+  if (rotateCredentials && !rotateCredentials()) {
+    if (previous) writeSlaveRole(previous);
+    else clearSlaveRole();
+    refuse(res, 500, 'the credential could not be replaced on this computer\n');
     return;
   }
   res.writeHead(200, {

@@ -89,7 +89,7 @@ function notePeerCommandStatus(payload) {
   const key = payload?.peerKey;
   if (typeof key !== 'string') return;
   if (payload.status === 'stop_unacked') {
-    unstoppedSlaves.set(key, payload.commandId || '');
+    unstoppedSlaves.set(key, payload);
     return;
   }
   if (unstoppedSlaves.has(key) && settlesStopAlarm(unstoppedSlaves.get(key), payload)) {
@@ -98,7 +98,8 @@ function notePeerCommandStatus(payload) {
 }
 
 /** Whether a status ends the open Stop alarm of a slave, as the health bar decides it. */
-function settlesStopAlarm(alarmCommandId, payload) {
+function settlesStopAlarm(alarm, payload) {
+  const alarmCommandId = alarm.commandId || '';
   if (payload.status !== 'confirmed' && payload.status !== 'superseded') return false;
   return alarmCommandId === payload.commandId || STOP_CLEARING_TYPES.has(payload.commandType);
 }
@@ -125,9 +126,10 @@ function pruneUnstoppedSlaves(...lists) {
   }
 }
 
-/** Clears the health bar, except while a slave still has not stopped. */
+/** Clears the health bar, then shows again the slaves that still have not stopped. */
 function resetPeerHealthKeepingStopAlarms() {
-  if (unstoppedSlaves.size === 0) peerHealthUi?.reset();
+  peerHealthUi?.reset();
+  for (const alarm of unstoppedSlaves.values()) peerHealthUi?.observePeerCommandStatus(alarm);
 }
 
 const port = window.location.port || '4444';

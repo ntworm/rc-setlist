@@ -788,9 +788,9 @@ slave undoes its pairing, as **Unpair** does on the slave.
 When a slave undoes its pairing, with **Unpair** or by choosing **Master**, it
 also replaces the credentials its master was given. The old master and the
 phones that reached the slave straight are disconnected and cannot come back;
-the next master is handed the new credentials. A master paired with a code
-keeps working until the slave undoes the pairing. Every new pairing, by a click
-or by a code, also hands out new credentials.
+the next master is handed the new credentials. Every pairing that is accepted, by a click
+or by a code, also hands out new credentials, so a master paired before keeps
+working until the slave undoes the pairing or accepts another one.
 
 **Pairing with a code.** Use it on a shared or untrusted network, or with a
 computer that runs an older version. It works whatever role the second computer
