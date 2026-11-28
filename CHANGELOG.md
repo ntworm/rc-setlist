@@ -36,11 +36,16 @@ All notable public changes to Ableton RC Setlist are recorded here.
   paired announces `claimable: true` over UDP `4447` while the server runs
   over TLS. The master lists it under **Ready to pair** with **Make slave**,
   and one click sends `POST /peer/claim` and pairs it with no code. The slave
-  answers like a pairing and is then locked to that master: another master
-  gets `403`, a computer not in Slave mode answers `409`, and the claim shares
-  the rate limit of the code. A computer in Slave mode refuses to pair or claim
-  others; choosing Master on a slave undoes its pairing; a master with slaves
-  cannot choose Slave. The six-digit code still works.
+  answers like a pairing and is then locked: every later claim gets `403`, a
+  computer not in Slave mode answers `409`, a slave that cannot write its
+  master down answers `500` and hands out nothing, and the click has a rate
+  limit of its own, apart from the code's. A computer in Slave mode refuses to
+  pair or claim others; choosing Master on a slave undoes its pairing; a master
+  with slaves cannot choose Slave. The six-digit code still works.
+- **A slave that unpairs replaces its credentials**: Unpair on a slave, or
+  choosing Master on it, makes a new peer credential and a new direct
+  credential, stores them, and closes the link and the phones that came in
+  with the old ones. A former master cannot drive the slave any more.
 
 ## [1.3.0] - 2026-11-25
 

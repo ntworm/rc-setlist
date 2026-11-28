@@ -484,12 +484,20 @@ Música B [bpm 96]</code></pre>
     </p>
     <p>
       Um computador em modo Slave que ainda não foi pareado pode ser pego por qualquer pessoa na
-      mesma rede que rode o RC Setlist. Depois de pareado, ele fica preso ao seu master: outro
-      master é recusado até o pareamento ser desfeito no slave. O próprio master pode pedir de novo,
-      por exemplo depois de perder o pareamento. Um computador em modo Slave não pareia outros
-      computadores e não mostra o botão <strong>Tornar slave</strong>. Para tornar um master slave,
-      desfaça antes os pareamentos dos slaves dele. Escolher <strong>Master</strong> num slave
-      desfaz o pareamento dele, como o <strong>Desfazer</strong> faz no slave.
+      mesma rede que rode o RC Setlist. Depois de pareado, ele fica preso: todo pedido é recusado
+      até o pareamento ser desfeito no slave, o do próprio master também. Um master que perdeu o
+      pareamento recupera o slave quando o slave escolhe <strong>Master</strong> e depois
+      <strong>Slave</strong> de novo. Um computador em modo Slave não pareia outros computadores e
+      não mostra o botão <strong>Tornar slave</strong>. Para tornar um master slave, desfaça antes
+      os pareamentos dos slaves dele. Escolher <strong>Master</strong> num slave desfaz o pareamento
+      dele, como o <strong>Desfazer</strong> faz no slave.
+    </p>
+    <p>
+      Quando um slave desfaz o pareamento, com <strong>Desfazer</strong> ou escolhendo
+      <strong>Master</strong>, ele também troca as credenciais que o master dele recebeu. O master
+      antigo e os celulares que falavam direto com o slave são desconectados e não voltam; o próximo
+      master recebe as credenciais novas. Um master pareado com código continua funcionando até o
+      slave desfazer o pareamento.
     </p>
     <p>
       <strong>Parear com um código.</strong> Use numa rede compartilhada ou em que você não confia,

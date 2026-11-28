@@ -326,12 +326,19 @@ the role of another computer.
    opens the link to it.
 
 A computer in Slave mode that is not paired yet can be claimed by anyone on the
-same network who runs RC Setlist. Once it is paired it is locked to its master:
-another master is refused until the pairing is undone on the slave. Its own
-master may ask again, for example after it lost its pairing. A computer in
+same network who runs RC Setlist. Once it is paired it is locked: every claim
+is refused until the pairing is undone on the slave, the one of its own master
+too. A master that lost its pairing gets its slave back when the slave chooses
+**Master** and then **Slave** again. A computer in
 Slave mode does not pair other computers and shows no **Make slave** button.
 To make a master a slave, unpair its own slaves first. Choosing **Master** on a
 slave undoes its pairing, as **Unpair** does on the slave.
+
+When a slave undoes its pairing, with **Unpair** or by choosing **Master**, it
+also replaces the credentials its master was given. The old master and the
+phones that reached the slave straight are disconnected and cannot come back;
+the next master is handed the new credentials. A master paired with a code
+keeps working until the slave undoes the pairing.
 
 **Pairing with a code.** Use it on a shared or untrusted network, or with a
 computer that runs an older version. It works whatever role the second computer
