@@ -339,6 +339,7 @@ test('jumpTo sends the immediate flag only when the action asks for it', () => {
     lastJumpTarget: { song: -1, section: -1 },
     WebSocket: { OPEN: 1 },
     ws: { readyState: 1, send: (raw) => sent.push(JSON.parse(raw)) },
+    trackedCommandId: () => ({}),
   };
   const jumpSource = extractFunction(fs.readFileSync(setlistPath, 'utf8'), 'jumpTo');
   vm.runInNewContext(jumpSource, context, { filename: 'setlist.js' });
@@ -354,6 +355,12 @@ test('jumpTo sends the immediate flag only when the action asks for it', () => {
   now = 20_000;
   context.jumpTo(5, null);
   assert.equal(sent.length, 2, 'a slave-locked Stage Control does not jump');
+  // With the direct path on, the jump carries the id the phone repeats to the slaves.
+  context.canNavigateOrPlay = () => true;
+  context.trackedCommandId = (type) => ({ commandId: `stage-${type}-1` });
+  now = 30_000;
+  context.jumpTo(6, 1);
+  assert.equal(sent[2].commandId, 'stage-jump-1');
 });
 
 test('the immediate song actions are labelled in both mapping tables and the catalog', () => {
