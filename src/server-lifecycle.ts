@@ -485,11 +485,11 @@ function sendDirectTargets(ws: AugmentedWebSocket): void {
   ws.send(JSON.stringify({ type: 'direct_targets', ...currentDirectTargets() }));
 }
 
-const DIRECT_PATH_TYPES = new Set(['play', 'stop', 'jump', 'set_panic']);
+const DIRECT_PATH_TYPES = new Set(['play', 'stop', 'jump']);
 
 /**
  * Relays a command from a page of this computer to the paired computers. A
- * controller phone that sent a play, stop, jump or panic gets a command_ack
+ * controller phone that sent a play, stop or jump gets a command_ack
  * with the wire form, so it can repeat the command straight to each slave.
  */
 function relayBrowserCommand(command: ShowCommand<ClientMessage>, ws: AugmentedWebSocket): void {

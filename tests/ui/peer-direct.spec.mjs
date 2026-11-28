@@ -165,6 +165,12 @@ test('two slaves: a master-down Stop reaches the live one and the silent one ala
     await expect.poll(() => live.received.filter((m) => m.type === 'stop').length).toBe(1);
     await expect.poll(() => silent.received.filter((m) => m.type === 'stop').length).toBe(1);
     await expect(page.locator('#peerCommandAlert')).toContainText('SLAVE STILL NOT STOPPED');
+    // Losing the last direct slave too must not wipe the record of who never stopped.
+    await live.close();
+    await silent.close();
+    await expect(page.locator('#peerPathBadge')).toHaveText(COPY.en.single);
+    await page.waitForTimeout(300);
+    await expect(page.locator('#peerCommandAlert')).toContainText('SLAVE STILL NOT STOPPED');
   } finally {
     await request.post('/__test__/master-down', { data: { down: false } });
     await live.close();

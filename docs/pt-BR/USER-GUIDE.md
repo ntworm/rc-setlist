@@ -483,11 +483,12 @@ forma experimental; o Windows é a plataforma validada.
 ### O segundo caminho do celular
 
 Um celular controlador no master também fala direto com cada slave pareado, ao
-lado do repasse do master. Cada play, stop, salto ou pânico que o celular manda
+lado do repasse do master. Cada play, stop ou salto que o celular manda
 vai ao master, que repassa aos slaves como antes; o master então entrega ao
 celular o mesmo comando, e o celular o repete a cada slave com o mesmo id. Um
 slave que ouve o comando duas vezes o executa uma vez. Com um master e dois ou
-três slaves, o celular abre uma conexão direta por slave.
+três slaves, o celular abre uma conexão direta por slave. Um Play com a
+contagem de um compasso chega aos slaves só pelo master.
 
 O selo acima do transporte diz quantos caminhos o celular tem:
 

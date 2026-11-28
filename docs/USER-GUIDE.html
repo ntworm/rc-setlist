@@ -730,10 +730,11 @@ Song B [bpm 96]</code></pre>
     <h3 id="the-phone-s-second-path">The phone&#39;s second path</h3>
     <p>
       A controller phone on the master also talks straight to every paired slave, next to the master
-      relay. Each play, stop, jump or panic the phone sends goes to the master, which relays it to
-      the slaves as before; the master then hands the phone the same command, and the phone repeats
-      it to each slave with the same id. A slave that hears a command twice runs it once. With one
-      master and two or three slaves, the phone opens one direct connection per slave.
+      relay. Each play, stop or jump the phone sends goes to the master, which relays it to the
+      slaves as before; the master then hands the phone the same command, and the phone repeats it
+      to each slave with the same id. A slave that hears a command twice runs it once. With one
+      master and two or three slaves, the phone opens one direct connection per slave. A Play
+      started with the one-bar count-in reaches the slaves through the master only.
     </p>
     <p>The badge above the transport says how many paths the phone has:</p>
     <ul>

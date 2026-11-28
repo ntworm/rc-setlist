@@ -126,15 +126,16 @@
     <ul>
       <li>
         <strong>The phone&#39;s second path.</strong> A controller phone on the master opens one
-        connection straight to each paired slave, next to the master relay. Each play, stop, jump or
-        panic the phone sends goes to the master, which relays it to the slaves as before; the
-        master then hands the phone the same command, and the phone repeats it to each slave with
-        the same id. A slave that hears a command over both paths runs it once.
+        connection straight to each paired slave, next to the master relay. Each play, stop or jump
+        the phone sends goes to the master, which relays it to the slaves as before; the master then
+        hands the phone the same command, and the phone repeats it to each slave with the same id. A
+        slave that hears a command over both paths runs it once.
       </li>
       <li>
         <strong>Dual path / Single path only.</strong> A badge above the transport says whether the
-        master and every slave answer the phone straight. <strong>Single path only</strong> means
-        commands still go through the master; nothing breaks.
+        master and every following slave answer the phonestraight.
+        <strong>Single path only</strong> means commands still go through the master; nothing
+        breaks.
       </li>
       <li>
         <strong>Stop and Play without the master.</strong> If the master drops in the middle of a

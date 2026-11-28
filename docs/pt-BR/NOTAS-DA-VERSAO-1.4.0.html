@@ -129,15 +129,15 @@
     <ul>
       <li>
         <strong>O segundo caminho do celular.</strong> Um celular controlador no master abre uma
-        conexão direta com cada slave pareado, ao lado do repasse do master. Cada play, stop, salto
-        ou pânico que o celular manda vai ao master, que repassa aos slaves como antes; o master
-        então entrega ao celular o mesmo comando, e o celular o repete a cada slave com o mesmo id.
-        Um slave que ouve o comando pelos dois caminhos o executa uma vez.
+        conexão direta com cada slave pareado, ao lado do repasse do master. Cada play, stop ou
+        salto que o celular manda vai ao master, que repassa aos slaves como antes; o master então
+        entrega ao celular o mesmo comando, e o celular o repete a cada slave com o mesmo id. Um
+        slave que ouve o comando pelos dois caminhos o executa uma vez.
       </li>
       <li>
         <strong>Dois caminhos / Um caminho só.</strong> Um selo acima do transporte diz se o master
-        e cada slave respondem direto ao celular. <strong>Um caminho só</strong> quer dizer que os
-        comandos seguem pelo master; nada quebra.
+        e cada slave que segue respondem direto ao celular. <strong>Um caminho só</strong> quer
+        dizer que os comandos seguem pelo master; nada quebra.
       </li>
       <li>
         <strong>Stop e Play sem o master.</strong> Se o master cair no meio do show, o Controle de

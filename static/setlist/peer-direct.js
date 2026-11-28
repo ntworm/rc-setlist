@@ -4,7 +4,7 @@
 //
 // The second path of a controller phone: one WebSocket straight to each paired
 // slave, next to the master relay. The master hands the phone the slaves it may
-// reach (`direct_targets`) and, for every play, stop, jump or panic the phone
+// reach (`direct_targets`) and, for every play, stop or jump the phone
 // sent, the wire form the slaves receive (`command_ack`). The phone repeats that
 // command to each slave with the same id, so a slave that hears it twice runs
 // it once. With the master gone, Stop and Play still reach every slave.

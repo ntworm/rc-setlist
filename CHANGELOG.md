@@ -12,13 +12,14 @@ All notable public changes to Ableton RC Setlist are recorded here.
   one WebSocket straight to each paired slave that handed out a direct token
   (a pairing made with 1.3.0 or later) and does not run in Independent. The
   master sends the phone `direct_targets` with those slaves and, for every
-  play, stop, jump or panic the phone sent, a `command_ack` with the wire form,
+  play, stop or jump the phone sent, a `command_ack` with the wire form,
   the transport sequence and the time left. The phone repeats the command to
   each slave with the same id; a slave that hears it over both paths runs it
   once. With one master and several slaves the phone keeps one direct
-  connection per slave.
+  connection per slave. A Play started with the one-bar count-in reaches
+  the slaves through the master only.
 - **Dual path / Single path only badge**: Stage Control on a controller shows
-  **Dual path** when the master and every direct slave answer and **Single path
+  **Dual path** when the master and every following slave answer and **Single path
   only** when one of them does not. Read-only pages never open the direct path.
 - **Stop and Play without the master**: when the master drops and a slave still
   answers the phone straight, Stage Control keeps **Stop** and **Play** for the

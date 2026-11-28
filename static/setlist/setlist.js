@@ -75,8 +75,35 @@ const peerDirect = window.RcPeerDirect?.createPeerDirect({
   WebSocketImpl: window.WebSocket,
   protocol: window.location.protocol,
   onStatusChange: () => onDirectPathChange(),
-  onCommandStatus: (payload) => peerHealthUi?.observePeerCommandStatus(payload),
+  onCommandStatus: (payload) => notePeerCommandStatus(payload),
 });
+
+// Slaves that were told to stop and never confirmed. Their alarm must outlive
+// the connection screen, so the operator still sees which one kept playing.
+const unstoppedSlaves = new Map();
+const STOP_CLEARING_TYPES = new Set(['stop', 'play', 'trigger_count_in']);
+
+/** Hands a command status to the health bar and keeps track of open Stop alarms. */
+function notePeerCommandStatus(payload) {
+  peerHealthUi?.observePeerCommandStatus(payload);
+  const key = payload?.peerKey;
+  if (typeof key !== 'string') return;
+  if (payload.status === 'stop_unacked') {
+    unstoppedSlaves.set(key, payload.commandId || '');
+    return;
+  }
+  if (!unstoppedSlaves.has(key)) return;
+  const sameCommand = unstoppedSlaves.get(key) === payload.commandId;
+  const settled = payload.status === 'confirmed' || payload.status === 'superseded';
+  if (settled && (sameCommand || STOP_CLEARING_TYPES.has(payload.commandType))) {
+    unstoppedSlaves.delete(key);
+  }
+}
+
+/** Clears the health bar, except while a slave still has not stopped. */
+function resetPeerHealthKeepingStopAlarms() {
+  if (unstoppedSlaves.size === 0) peerHealthUi?.reset();
+}
 
 const port = window.location.port || '4444';
 const statusDot = document.getElementById('statusDot');
@@ -1107,7 +1134,7 @@ function onDirectPathChange() {
   if (hasDirectFallbackPath()) {
     showDirectFallback();
   } else if (lastState) {
-    peerHealthUi?.reset();
+    resetPeerHealthKeepingStopAlarms();
     showConnectionFailure();
   }
 }
@@ -1117,7 +1144,9 @@ function onDirectPathChange() {
  * unless a slave still answers straight.
  */
 function resetPeerViewOnMasterLoss() {
-  if (!directControllerEligible || !peerDirect?.hasOpenDirectSocket()) peerHealthUi?.reset();
+  if (!directControllerEligible || !peerDirect?.hasOpenDirectSocket()) {
+    resetPeerHealthKeepingStopAlarms();
+  }
 }
 
 /** Tells the operator the master is gone, and whether Stop still reaches the slaves. */
@@ -1657,9 +1686,7 @@ function connect() {
       } else if (payload.type === 'peer_health') {
         peerHealthUi?.observePeerHealthEvent(payload);
       } else if (payload.type === 'peer_command_status') {
-        if (!peerDirect?.isAlertCoveredByDirect(payload)) {
-          peerHealthUi?.observePeerCommandStatus(payload);
-        }
+        if (!peerDirect?.isAlertCoveredByDirect(payload)) notePeerCommandStatus(payload);
       } else if (payload.type === 'direct_targets') {
         if (isController) peerDirect?.setTargets(payload.targets, payload.followingCount);
       } else if (payload.type === 'command_ack') {
