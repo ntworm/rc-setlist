@@ -67,6 +67,16 @@ const peerHealthUi = window.RcPeerHealthUi?.createPeerHealthController({
 
 let ws;
 
+// The second path: one socket straight to each paired slave. It stays open
+// when the master drops, so Stop and Play still reach the slaves.
+let directControllerEligible = false;
+const peerDirect = window.RcPeerDirect?.createPeerDirect({
+  WebSocketImpl: window.WebSocket,
+  protocol: window.location.protocol,
+  onStatusChange: () => onDirectPathChange(),
+  onCommandStatus: (payload) => peerHealthUi?.observePeerCommandStatus(payload),
+});
+
 const port = window.location.port || '4444';
 const statusDot = document.getElementById('statusDot');
 const statusText = document.getElementById('statusText');
@@ -1038,6 +1048,79 @@ function isSlaveLockedState() {
  * Whether Play, jumps, the count-in, the click, the pre-roll and the
  * quantization may be used here. Stop only needs `canUseTransport()`.
  */
+function isMasterOpen() {
+  return Boolean(ws && ws.readyState === WebSocket.OPEN);
+}
+
+/** Whether Play and Stop can go straight to the slaves while the master is gone. */
+function canUseDirectFallback() {
+  return Boolean(
+    directControllerEligible &&
+    !isMasterOpen() &&
+    lastState &&
+    !isLocked &&
+    peerDirect?.hasOpenDirectSocket(),
+  );
+}
+
+function canUseStop() {
+  return canUseTransport() || canUseDirectFallback();
+}
+
+/** Paints the Dual path / Single path badge of a controller with paired slaves. */
+function renderPathBadge() {
+  const badge = document.getElementById('peerPathBadge');
+  if (!badge) return;
+  const summary =
+    directControllerEligible && peerDirect ? peerDirect.pathSummary(isMasterOpen()) : 'none';
+  badge.hidden = summary === 'none';
+  badge.classList.toggle('is-warning', summary === 'single');
+  badge.textContent =
+    summary === 'dual' ? t('peer.pathDual') : summary === 'single' ? t('peer.pathSingle') : '';
+}
+
+function onDirectPathChange() {
+  renderPathBadge();
+  if (isMasterOpen()) return;
+  updateTransportAvailability();
+  const overlay = document.getElementById('networkErrorOverlay');
+  if (canUseDirectFallback()) {
+    overlay.classList.remove('visible');
+    statusText.textContent = t('status.masterLostDirect');
+  } else if (lastState) {
+    peerHealthUi?.reset();
+    showConnectionFailure();
+  }
+}
+
+/**
+ * Without the main computer this page knows nothing about the second one,
+ * unless a slave still answers straight.
+ */
+function resetPeerViewOnMasterLoss() {
+  if (!directControllerEligible || !peerDirect?.hasOpenDirectSocket()) peerHealthUi?.reset();
+}
+
+/** Tells the operator the master is gone, and whether Stop still reaches the slaves. */
+function reportMasterLoss() {
+  renderPathBadge();
+  if (canUseDirectFallback()) statusText.textContent = t('status.masterLostDirect');
+  else showConnectionFailure();
+}
+
+/** Hands the health bar a state whose alerts the direct path already settled. */
+function observePeerState(state) {
+  if (!peerHealthUi || !state) return;
+  if (!peerDirect || !state.peerAlerts) {
+    peerHealthUi.observeState(state);
+    return;
+  }
+  peerHealthUi.observeState({
+    ...state,
+    peerAlerts: peerDirect.filterPeerAlerts(state.peerAlerts),
+  });
+}
+
 function canNavigateOrPlay() {
   return canUseTransport() && !isSlaveLockedState();
 }
@@ -1073,10 +1156,10 @@ function updateTransportAvailability() {
   const isPlaying = Boolean(lastState?.isPlaying);
   languageSelect.disabled = isLocked || isPlaying;
   languageSelect.setAttribute('aria-disabled', String(languageSelect.disabled));
-  btnPlay.disabled = !navigable;
+  btnPlay.disabled = !navigable && !canUseDirectFallback();
   renderPlayState(isPlaying);
   lastRenderedPlaying = isPlaying;
-  btnStop.disabled = !available;
+  btnStop.disabled = !available && !canUseDirectFallback();
   btnMetronome.disabled = !navigable;
   btnPreRoll.disabled = !navigable;
   btnRefresh.disabled = !available;
@@ -1305,8 +1388,8 @@ function mountTransportControls() {
     SetlistTransportRuntime.mountHoldButton({
       ...shared,
       button: btnStop,
-      canNavigate: canUseTransport,
-      resolveTarget: () => (canUseTransport() ? { control: 'stop' } : null),
+      canNavigate: canUseStop,
+      resolveTarget: () => (canUseStop() ? { control: 'stop' } : null),
       onComplete: () => {
         cancelCountIn();
         sendControl('stop');
@@ -1336,6 +1419,7 @@ function connect() {
     document.body.classList.remove('connection-stale');
     document.body.classList.remove('connection-empty');
     document.getElementById('networkErrorOverlay').classList.remove('visible');
+    renderPathBadge();
 
     // Send handshake
     ws.send(
@@ -1362,8 +1446,7 @@ function connect() {
     barDisplayStabilizer.reset();
     statusDot.className = 'status-dot';
     statusText.textContent = t(lastState ? 'status.reconnecting' : 'status.disconnected');
-    // Without the main computer this page knows nothing about the second one.
-    peerHealthUi?.reset();
+    resetPeerViewOnMasterLoss();
     isController = false;
     isSynchronized = false;
     transportHoldControllers.forEach((controller) => controller.reset());
@@ -1375,7 +1458,7 @@ function connect() {
     pendingProfileCommands.clear();
     updateTransportAvailability();
     renderProfileState();
-    showConnectionFailure();
+    reportMasterLoss();
     if (event.code !== 1000 && event.code !== 1001) {
       appendLog(
         t('feedback.wsClosed', { code: event.code, reason: event.reason || '(none)' }),
@@ -1399,7 +1482,7 @@ function connect() {
         if (payload.state) {
           barDisplayStabilizer.observeState(lastState, payload.state);
           lastState = payload.state;
-          peerHealthUi?.observeState(lastState);
+          observePeerState(lastState);
           renderPreRoll();
           quantizationConfirmation.observe(lastState.clipTriggerQuantization);
           jumpConfirmation.observeState(lastState);
@@ -1413,7 +1496,7 @@ function connect() {
         const prevActiveIdx = lastState ? lastState.activeSongIndex : -1;
         barDisplayStabilizer.observeState(lastState, payload.state);
         lastState = payload.state;
-        peerHealthUi?.observeState(lastState);
+        observePeerState(lastState);
         renderPreRoll();
         if (profileState.profiles.length > 0) {
           // The server's rule, read from the frame: Live stopped and the
@@ -1486,7 +1569,10 @@ function connect() {
           appendLog(t('feedback.controller'), 'info');
         }
         updateTransportAvailability();
-        if (lastState) peerHealthUi?.observeState(lastState);
+        if (lastState) observePeerState(lastState);
+        directControllerEligible = isController;
+        if (!isController) peerDirect?.clearTargets();
+        renderPathBadge();
         if (isSynchronized) requestProfiles();
         renderProfileState();
       } else if (payload.type === 'profiles_state') {
@@ -1542,7 +1628,13 @@ function connect() {
       } else if (payload.type === 'peer_health') {
         peerHealthUi?.observePeerHealthEvent(payload);
       } else if (payload.type === 'peer_command_status') {
-        peerHealthUi?.observePeerCommandStatus(payload);
+        if (!peerDirect?.isAlertCoveredByDirect(payload)) {
+          peerHealthUi?.observePeerCommandStatus(payload);
+        }
+      } else if (payload.type === 'direct_targets') {
+        if (isController) peerDirect?.setTargets(payload.targets);
+      } else if (payload.type === 'command_ack') {
+        peerDirect?.forwardAck(payload);
       } else if (payload.type === 'error') {
         lyricsSaveTracker.failAll('server_error');
         // A refused setlist command never gets a status of its own: the list
@@ -2345,7 +2437,10 @@ function sendControl(controlType) {
     showLockWarning();
     return;
   }
-  if (!canUseTransport()) return;
+  if (!canUseTransport()) {
+    if (canUseDirectFallback()) peerDirect.sendFallback(controlType);
+    return;
+  }
   ws.send(JSON.stringify({ type: controlType }));
 }
 

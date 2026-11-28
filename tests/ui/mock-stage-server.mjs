@@ -9,6 +9,9 @@ const staticRoot = path.resolve(here, '../../static');
 const docsRoot = path.resolve(here, '../../docs');
 const port = 4173;
 let activeScenario = 'default';
+// While true the fixture plays a main computer that went away: every socket
+// drops and new ones are refused.
+let masterDown = false;
 let receivedMessages = [];
 
 const contentTypes = {
@@ -361,8 +364,19 @@ const server = http.createServer((request, response) => {
       .catch(() => response.writeHead(400).end());
     return;
   }
+  if (requestUrl.pathname === '/__test__/master-down' && request.method === 'POST') {
+    readJsonBody(request)
+      .then((payload) => {
+        masterDown = payload?.down === true;
+        if (masterDown) for (const client of webSockets.clients) client.terminate();
+        response.writeHead(204).end();
+      })
+      .catch(() => response.writeHead(400).end());
+    return;
+  }
   if (requestUrl.pathname === '/setlist/' || requestUrl.pathname === '/performance/') {
     activeScenario = requestUrl.searchParams.get('scenario') || 'default';
+    masterDown = false;
     if (requestUrl.pathname === '/setlist/') receivedMessages = [];
   }
   const filePath = resolveStaticPath(request.url || '/');
@@ -386,7 +400,7 @@ const server = http.createServer((request, response) => {
 const webSockets = new WebSocketServer({ server, path: '/ws' });
 webSockets.on('connection', (socket) => {
   const scenario = activeScenario;
-  if (scenario === 'never-connected') {
+  if (masterDown || scenario === 'never-connected') {
     socket.close();
     return;
   }

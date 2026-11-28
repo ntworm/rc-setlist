@@ -384,6 +384,18 @@
         <strong>Modo do slave</strong> no painel do Live dele para que siga de novo.
       </li>
       <li>
+        <strong>Um caminho só</strong> embaixo do transporte de um celular: o celular não alcança
+        direto um dos slaves, ou o master. Instale no celular o certificado desse slave (QR do
+        cartão <strong>Certificado</strong> do painel do Live do slave), confira se o celular e o
+        slave estão na mesma rede e pareie de novo um slave pareado antes da 1.3.0. Enquanto isso,
+        os comandos seguem pelo master.
+      </li>
+      <li>
+        <strong>Computador principal caiu — Play e Stop vão direto aos slaves</strong>: o celular
+        perdeu o master mas ainda alcança pelo menos um slave. Segure <strong>Stop</strong> para
+        parar os slaves; restaure o master antes de saltar de novo.
+      </li>
+      <li>
         <strong><code>SLAVE AINDA NÃO PAROU</code></strong
         >: o master parou ou acionou pânico enquanto o slave estava inacessível por mais de
         <code>1 s</code>. O comando de parada permanece na fila e executa automaticamente assim que
@@ -398,7 +410,7 @@
       setlist ou das letras. Consulte <a href="../../SUPPORT.md">SUPPORT.md</a>.
     </p>
     <div class="source">
-      Rendered from <code>docs\pt-BR\TROUBLESHOOTING.md</code> on 2026-11-25.
+      Rendered from <code>docs\pt-BR\TROUBLESHOOTING.md</code> on 2026-11-28.
     </div>
   </body>
 </html>

@@ -727,6 +727,36 @@ Song B [bpm 96]</code></pre>
       setlist. Pairing is for a second machine running Live, not for a phone. macOS is supported as
       the second computer on an experimental basis; Windows is the validated platform.
     </p>
+    <h3 id="the-phone-s-second-path">The phone&#39;s second path</h3>
+    <p>
+      A controller phone on the master also talks straight to every paired slave, next to the master
+      relay. Each play, stop, jump or panic the phone sends goes to the master, which relays it to
+      the slaves as before; the master then hands the phone the same command, and the phone repeats
+      it to each slave with the same id. A slave that hears a command twice runs it once. With one
+      master and two or three slaves, the phone opens one direct connection per slave.
+    </p>
+    <p>The badge under the transport says how many paths the phone has:</p>
+    <ul>
+      <li><strong>Dual path</strong>: the master and every following slave answer the phone.</li>
+      <li>
+        <strong>Single path only</strong>: the master or at least one slave does not answer the
+      </li>
+    </ul>
+    <p>phone straight. Commands still go through the master; nothing breaks.</p>
+    <p>
+      If the master drops in the middle of a show, the phone keeps <strong>Stop</strong> and
+      <strong>Play</strong> for the slaves it still reaches, and the status line says _Main computer
+      lost — Play and Stop go straight to the slaves_. Jumps need the master, because only the
+      master knows where a song lands on each slave.
+    </p>
+    <p>
+      The direct path needs two things on each slave: a pairing made with RC Setlist 1.3.0 or later
+      (a slave paired before that stays on the master path; unpair it and pair again), and the
+      slave&#39;s certificate installed on the phone. Each computer has its own certificate: scan
+      the QR on the <strong>Certificate</strong> card of each slave&#39;s Live panel with the phone,
+      as you did for the master. A slave in <strong>Independent</strong> gets nothing from the
+      phone, the same as from the master.
+    </p>
     <h2 id="performance">Performance</h2>
     <p>
       Open <code>/performance</code> for a high-contrast, mostly read-only display. It shows the
@@ -828,6 +858,6 @@ Song B [bpm 96]</code></pre>
       The full reasoning is in
       <a href="architecture/song-identity.html">docs/architecture/song-identity.md</a>.
     </p>
-    <div class="source">Rendered from <code>docs\USER-GUIDE.md</code> on 2026-11-25.</div>
+    <div class="source">Rendered from <code>docs\USER-GUIDE.md</code> on 2026-11-28.</div>
   </body>
 </html>

@@ -55,8 +55,10 @@ import {
   setPeerUpstreamHandler,
   startPeerLinks,
   stopPeerLink,
+  currentDirectTargets,
   type PeerUpstreamReply,
 } from './runtime/peer-link.js';
+import { buildCommandAck, resetDirectTargets } from './runtime/peer-direct-targets.js';
 import {
   isActiveInboundPeer,
   markInboundVersionMismatch,
@@ -473,7 +475,30 @@ function handleClientHandshake(
   );
   if (isController) {
     ws.send(JSON.stringify(profileStatePayload()));
+    sendDirectTargets(ws);
   }
+}
+
+/** Hands a controller the paired slaves it may reach straight. */
+function sendDirectTargets(ws: AugmentedWebSocket): void {
+  ws.send(JSON.stringify({ type: 'direct_targets', targets: currentDirectTargets() }));
+}
+
+const DIRECT_PATH_TYPES = new Set(['play', 'stop', 'jump', 'set_panic']);
+
+/**
+ * Relays a command from a page of this computer to the paired computers. A
+ * controller phone that sent a play, stop, jump or panic gets a command_ack
+ * with the wire form, so it can repeat the command straight to each slave.
+ */
+function relayBrowserCommand(command: ShowCommand<ClientMessage>, ws: AugmentedWebSocket): void {
+  const wantsAck = ws.isController === true && DIRECT_PATH_TYPES.has(command.type);
+  relayToPeer(
+    command,
+    wantsAck
+      ? (relayed) => ws.send(JSON.stringify(buildCommandAck(command.commandId, relayed)))
+      : undefined,
+  );
 }
 
 function resolvePeerSenderId(ws: AugmentedWebSocket): string {
@@ -849,6 +874,9 @@ export async function startServer(options: StartServerOptions = {}): Promise<voi
     });
     bridgeState.wsServer.init();
     bridgeState.wsServer.on('peer_closed', (ws: AugmentedWebSocket) => onInboundPeerClosed(ws));
+    bridgeState.wsServer.on('controller_authenticated', (ws: AugmentedWebSocket) =>
+      sendDirectTargets(ws),
+    );
     syncInboundSlaveRole();
 
     if (!options.skipCerts) {
@@ -1164,7 +1192,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<voi
         // The paired computer follows the show. A command that came from a
         // peer is not forwarded again: the link is one hop, not a loop. A
         // jump this computer refuses is not forwarded either.
-        if (role === 'browser' && !refusedByThisComputer(command)) relayToPeer(command);
+        if (role === 'browser' && !refusedByThisComputer(command)) relayBrowserCommand(command, ws);
       }
     });
 
@@ -1310,6 +1338,7 @@ export async function stopServer(): Promise<void> {
   bridgeState.inboundSlaveSynced = false;
   bridgeState.directToken = '';
   bridgeState.directHost = '';
+  resetDirectTargets();
   setDirectToken('');
   setDirectHost('');
 

@@ -21,6 +21,10 @@
     'status.connected': { en: 'Connected', 'pt-BR': 'Conectado' },
     'status.connectedUpper': { en: 'CONNECTED', 'pt-BR': 'CONECTADO' },
     'status.reconnecting': { en: 'Reconnecting', 'pt-BR': 'Reconectando' },
+    'status.masterLostDirect': {
+      en: 'Main computer lost \u2014 Play and Stop go straight to the slaves',
+      'pt-BR': 'Computador principal caiu \u2014 Play e Stop v\u00e3o direto aos slaves',
+    },
     'status.reconnectingUpper': { en: 'RECONNECTING', 'pt-BR': 'RECONECTANDO' },
     'status.disconnected': { en: 'Disconnected', 'pt-BR': 'Desconectado' },
     'status.wsError': {
@@ -274,6 +278,8 @@
       'pt-BR': 'Vers\u00f5es diferentes \u2014 atualize os dois computadores',
     },
     'peer.acknowledge': { en: 'Acknowledge', 'pt-BR': 'Confirmar' },
+    'peer.pathDual': { en: 'Dual path', 'pt-BR': 'Dois caminhos' },
+    'peer.pathSingle': { en: 'Single path only', 'pt-BR': 'Um caminho s\u00f3' },
     'peer.metric.rtt': { en: 'RTT {ms} ms', 'pt-BR': 'RTT {ms} ms' },
     'peer.metric.drops5m': { en: '{count} drops (5m)', 'pt-BR': '{count} quedas (5m)' },
     'peer.metric.lastDropAgo': {

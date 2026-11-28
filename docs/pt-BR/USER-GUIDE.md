@@ -480,6 +480,34 @@ o setlist do principal. O pareamento serve para uma segunda máquina rodando
 Live, não para um celular. O macOS é suportado como segundo computador de
 forma experimental; o Windows é a plataforma validada.
 
+### O segundo caminho do celular
+
+Um celular controlador no master também fala direto com cada slave pareado, ao
+lado do repasse do master. Cada play, stop, salto ou pânico que o celular manda
+vai ao master, que repassa aos slaves como antes; o master então entrega ao
+celular o mesmo comando, e o celular o repete a cada slave com o mesmo id. Um
+slave que ouve o comando duas vezes o executa uma vez. Com um master e dois ou
+três slaves, o celular abre uma conexão direta por slave.
+
+O selo embaixo do transporte diz quantos caminhos o celular tem:
+
+- **Dois caminhos**: o master e cada slave que segue respondem ao celular.
+- **Um caminho só**: o master ou pelo menos um slave não responde direto ao
+  celular. Os comandos seguem pelo master; nada quebra.
+
+Se o master cair no meio do show, o celular mantém **Stop** e **Play** para os
+slaves que ainda alcança, e a linha de status diz _Computador principal caiu —
+Play e Stop vão direto aos slaves_. Saltos precisam do master, porque só o
+master sabe onde uma música cai em cada slave.
+
+O caminho direto precisa de duas coisas em cada slave: um pareamento feito com
+o RC Setlist 1.3.0 ou mais novo (um slave pareado antes fica só no caminho do
+master; desfaça o pareamento e pareie de novo) e o certificado do slave
+instalado no celular. Cada computador tem o seu certificado: leia com o celular
+o QR do cartão **Certificado** do painel do Live de cada slave, como fez com o
+master. Um slave em **Independente** não recebe nada do celular, como não
+recebe do master.
+
 ## Performance
 
 Abra `/performance` para uma tela de alto contraste, principalmente de leitura.

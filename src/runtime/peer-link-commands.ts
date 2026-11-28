@@ -58,6 +58,9 @@ export interface PeerCommandTarget {
   remoteFollowMode?: () => PeerFollowMode | null;
 }
 
+/** What the master relayed: the phone repeats it straight to each slave. */
+export type RelayedCommand = Readonly<PreparedRelayCommand>;
+
 interface PreparedRelayCommand {
   commandId: string;
   originalCommandId: string;
@@ -474,6 +477,7 @@ function enqueueForTarget(target: PeerCommandTarget, prepared: PreparedRelayComm
 export function relayCommandToPeers(
   targets: Iterable<PeerCommandTarget>,
   command: ShowCommand<unknown>,
+  onRelayed?: (prepared: RelayedCommand) => void,
 ): boolean {
   const eligible = [...targets].filter(
     (target) => isRelayEligible(target) && !isIndependentTarget(target),
@@ -485,5 +489,6 @@ export function relayCommandToPeers(
   for (const target of eligible) {
     if (enqueueForTarget(target, prepared)) enqueuedAny = true;
   }
+  if (enqueuedAny && onRelayed) onRelayed(prepared);
   return enqueuedAny;
 }

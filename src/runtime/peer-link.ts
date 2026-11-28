@@ -38,6 +38,11 @@ import {
   type PeerCommandTarget,
 } from './peer-link-commands.js';
 import {
+  buildDirectTargets,
+  publishDirectTargets,
+  type DirectTarget,
+} from './peer-direct-targets.js';
+import {
   closePeerSocket,
   destroyQuietly,
   peerLinkTiming,
@@ -144,6 +149,7 @@ export function publishPeerStatus(): void {
   if (inbound) summaries.push(inbound);
   healthBroadcaster.sync(summaries.length > 0);
   if (summaries.length > 0) nudgeIfLocalViewChanged();
+  publishDirectTargets(buildDirectTargets(links.values()));
   const rows = peerStatusRows(summaries);
   const next = aggregatePeerStatus(rows);
   const changed =
@@ -447,6 +453,11 @@ export function startPeerLink(config: PeerConfig | null): void {
   startPeerLinks(config ? [config] : []);
 }
 
+/** The paired slaves a controller phone may reach straight. */
+export function currentDirectTargets(): DirectTarget[] {
+  return buildDirectTargets(links.values());
+}
+
 /** Stops the links to the paired computers. */
 export function stopPeerLink(): void {
   for (const target of [...links.values()]) teardownLink(target);
@@ -477,9 +488,12 @@ export function getPeerLastSeenMap(): Map<string, number | null> {
 }
 
 /** Forwards a command to paired computers; returns whether at least one accepted it. */
-export function relayToPeer(command: ShowCommand<unknown>): boolean {
+export function relayToPeer(
+  command: ShowCommand<unknown>,
+  onRelayed?: Parameters<typeof relayCommandToPeers>[2],
+): boolean {
   try {
-    return relayCommandToPeers(links.values(), command);
+    return relayCommandToPeers(links.values(), command, onRelayed);
   } catch {
     return false;
   }

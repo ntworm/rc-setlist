@@ -165,6 +165,8 @@ panel report the measured state of each link:
 - **`SLAVE DID NOT EXECUTE: <command>` / `Executed late: <command>`**: a command missed its delivery deadline or failed on the slave. Check the link health row and repeat the cue or transport action if needed.
 - **Independent** tag beside a computer: that slave runs in **Independent** mode. The master sends it no commands and raises no alerts for it; switch the slave back to **Follow all** or **Follow transport** under **Slave mode** in its Live panel to make it follow again.
 - **`SLAVE STILL NOT STOPPED`**: the master stopped or triggered panic while the slave was unreachable for more than `1 s`. The stop command stays queued and executes automatically as soon as the slave reconnects; if the link is physically severed, stop the slave machine directly.
+- **Single path only** under the transport of a phone: the phone does not reach one of the slaves straight, or the master. Install that slave's certificate on the phone (QR on the **Certificate** card of the slave's Live panel), check that the phone and the slave are on the same network, and pair a slave paired before 1.3.0 again. Commands still go through the master meanwhile.
+- **Main computer lost — Play and Stop go straight to the slaves**: the phone lost the master but still reaches at least one slave. Hold **Stop** to stop the slaves; restore the master before jumping again.
 
 ## What to include in a bug report
 

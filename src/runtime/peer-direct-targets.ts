@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Source: https://github.com/ntworm/ableton-rc-setlist
 //
-// Validation and master-side reconciliation of slave peer_direct_sync frames.
+// Validation and master-side reconciliation of slave peer_direct_sync frames,
+// and the direct targets and command acks the master hands to a controller phone.
 
 import { bridgeState, broadcastState } from './bridge-state.js';
+import { isIndependentTarget, type FollowModeTargetView } from './peer-follow-mode.js';
 import { peerCommandId } from './peer-message.js';
 import type { PeerPendingTable, PendingEntry } from './peer-pending.js';
 
@@ -104,4 +106,93 @@ export function applyPeerDirectSync(
     bridgeState.masterTransportSeq,
     sync.lastExecutedTransportSeq,
   );
+}
+
+/** One paired slave the phone may reach straight, without the master in between. */
+export interface DirectTarget {
+  key: string;
+  host: string;
+  port: number;
+  directToken: string;
+}
+
+/** Minimal outbound link surface needed to list the direct targets of the phone. */
+export interface DirectTargetSource extends FollowModeTargetView {
+  readonly key: string;
+  readonly config: {
+    readonly host: string;
+    readonly port: number;
+    readonly directToken?: string;
+    readonly directHost?: string;
+  };
+}
+
+/**
+ * Lists the paired slaves a controller phone can reach straight: every slave
+ * that handed out a direct token when it was paired and does not run on its
+ * own. A slave paired before the direct token existed stays on the master
+ * path alone until it is paired again.
+ */
+export function buildDirectTargets(sources: Iterable<DirectTargetSource>): DirectTarget[] {
+  const targets: DirectTarget[] = [];
+  for (const source of sources) {
+    const token = source.config.directToken;
+    if (!token || isIndependentTarget(source)) continue;
+    targets.push({
+      key: source.key,
+      host: source.config.directHost || source.config.host,
+      port: source.config.port,
+      directToken: token,
+    });
+  }
+  return targets.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+let lastPublishedTargets = '';
+
+/** Sends the direct target list to every controller when it changed since the last send. */
+export function publishDirectTargets(targets: DirectTarget[]): void {
+  const server = bridgeState.wsServer;
+  if (!server) return;
+  const json = JSON.stringify(targets);
+  if (json === lastPublishedTargets) return;
+  lastPublishedTargets = json;
+  server.sendToControllers({ type: 'direct_targets', targets });
+}
+
+/** Forgets the last published list, so the next publish always sends. */
+export function resetDirectTargets(): void {
+  lastPublishedTargets = '';
+}
+
+/** The parts of a relayed command the phone needs to repeat it to each slave. */
+export interface RelayedForAck {
+  readonly wireCommand: Record<string, unknown>;
+  readonly transportSeq: number | null;
+  readonly deadlineAt: number | null;
+  readonly createdAt: number;
+}
+
+/**
+ * Builds the `command_ack` the master sends to the phone that sent a command:
+ * the wire form the slaves receive (without its id, which the phone keeps),
+ * the transport sequence and the time left before the command expires.
+ */
+export function buildCommandAck(
+  originalCommandId: string,
+  relayed: RelayedForAck,
+): Record<string, unknown> {
+  const wireCommand = { ...relayed.wireCommand };
+  delete wireCommand.commandId;
+  const deadlineMs =
+    relayed.deadlineAt === null
+      ? null
+      : Math.max(1, Math.round(relayed.deadlineAt - relayed.createdAt));
+  return {
+    type: 'command_ack',
+    commandId: originalCommandId,
+    transportSeq: relayed.transportSeq,
+    deadlineMs,
+    wireCommand,
+  };
 }
