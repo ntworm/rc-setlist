@@ -2461,9 +2461,12 @@ function sendControl(controlType) {
 
 const DIRECT_PATH_CONTROLS = new Set(['play', 'stop', 'jump']);
 
-/** A command id for the commands the phone may repeat straight to the slaves. */
+/**
+ * A command id for the commands the phone may repeat straight to the slaves.
+ * Without a direct slave the frame stays as it always was.
+ */
 function trackedCommandId(type) {
-  if (!peerDirect || !DIRECT_PATH_CONTROLS.has(type)) return {};
+  if (!peerDirect || peerDirect.targetCount() === 0 || !DIRECT_PATH_CONTROLS.has(type)) return {};
   const commandId = peerDirect.newCommandId();
   peerDirect.noteSent(commandId);
   return { commandId };
