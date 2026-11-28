@@ -10,6 +10,20 @@ let peerToken = '';
 let directToken = '';
 let directHost = '';
 
+/**
+ * How this computer replaces its credentials. Every pairing that is let in
+ * gets new ones, so a credential handed out before (to a master of an older
+ * pairing, or one left behind when a pairing was undone by an older version)
+ * never works again. It is handed in at start, because the code that
+ * replaces the credentials also sets the ones this module hands out.
+ */
+let rotateCredentials: (() => boolean) | null = null;
+
+/** Sets how a pairing that is let in replaces the credentials of this computer. */
+export function setCredentialRotator(rotate: (() => boolean) | null): void {
+  rotateCredentials = rotate;
+}
+
 /** Sets the credential a paired computer is given when it pairs. */
 export function setPeerToken(token: string): void {
   peerToken = token;
@@ -65,6 +79,10 @@ export function handlePeerPair(req: http.IncomingMessage, res: http.ServerRespon
  * master would hold it while this computer believed it was nobody's slave.
  */
 function answerPaired(res: http.ServerResponse, rawAddr: string): void {
+  if (rotateCredentials && !rotateCredentials()) {
+    refuse(res, 500, 'the credential could not be replaced on this computer\n');
+    return;
+  }
   const role = { masterAddress: masterAddressOf(rawAddr), pairedAt: new Date().toISOString() };
   if (!writeSlaveRole(role)) {
     refuse(res, 500, 'the pairing could not be stored on this computer\n');

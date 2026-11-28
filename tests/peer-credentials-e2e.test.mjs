@@ -117,6 +117,20 @@ test('after the slave unpairs, the old credentials are refused and the next mast
   for (const socket of [stale, stalePhone, fresh]) socket.ws.terminate();
 });
 
+test('a credential left from before a claim is refused once the claim is let in', async () => {
+  assert.deepEqual(await runPeerAction('peer-unpair', 'en'), { ok: true });
+  const leftover = bridgeState.peerToken;
+  const leftoverDirect = bridgeState.directToken;
+  const claimed = await claimNow();
+  assert.equal(claimed.status, 200);
+  assert.notEqual(JSON.parse(claimed.body).peerToken, leftover, 'the claim got a new credential');
+  const stale = await openWith(leftover);
+  assert.equal(bridgeState.wsServer.peerSockets().length, 0, 'the leftover peer token is no peer');
+  const stalePhone = await openWith(leftoverDirect);
+  assert.equal(treatedAsDirect(stalePhone.frames), false, 'the leftover direct token is no phone');
+  for (const socket of [stale, stalePhone]) socket.ws.terminate();
+});
+
 test('a slave that chooses Master also replaces its credentials', async () => {
   const before = bridgeState.peerToken;
   assert.deepEqual(await runPeerAction('peer-role:master', 'en'), { ok: true });

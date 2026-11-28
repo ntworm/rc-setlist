@@ -346,7 +346,8 @@ Quando um slave desfaz o pareamento, com **Desfazer** ou escolhendo **Master**,
 ele também troca as credenciais que o master dele recebeu. O master antigo e os
 celulares que falavam direto com o slave são desconectados e não voltam; o
 próximo master recebe as credenciais novas. Um master pareado com código
-continua funcionando até o slave desfazer o pareamento.
+continua funcionando até o slave desfazer o pareamento. Todo pareamento novo, por
+clique ou por código, também entrega credenciais novas.
 
 **Parear com um código.** Use numa rede compartilhada ou em que você não
 confia, ou com um computador que roda uma versão mais antiga. Funciona seja

@@ -37,7 +37,8 @@ import {
   setHttpAuthToken,
   setPeerToken,
 } from './server/http.js';
-import { setDirectHost, setDirectToken } from './server/http-peer.js';
+import { setCredentialRotator, setDirectHost, setDirectToken } from './server/http-peer.js';
+import { rotatePeerCredentials } from './runtime/peer-credentials.js';
 import { getOrGenerateDirectToken, resolveServerDirectHost } from './runtime/direct-token.js';
 import { McpTcpClient } from './integration/mcp-client.js';
 import { McpFallbackSync, McpUnavailableError } from './integration/mcp-fallback-sync.js';
@@ -724,6 +725,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<voi
     setPeerToken(bridgeState.peerToken);
     bridgeState.directToken = getOrGenerateDirectToken();
     setDirectToken(bridgeState.directToken);
+    setCredentialRotator(rotatePeerCredentials);
     bridgeState.peerFollowMode = getPeerFollowMode();
 
     const fallbackSessionId = bridgeState.projectSessionId || newProjectSessionId();
@@ -1341,6 +1343,7 @@ export async function stopServer(): Promise<void> {
   bridgeState.directHost = '';
   resetDirectTargets();
   setDirectToken('');
+  setCredentialRotator(null);
   setDirectHost('');
 
   // The computers of the network stop saying hello with the server.

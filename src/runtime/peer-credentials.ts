@@ -12,8 +12,9 @@
 // credentials, stores them, and drops every link and phone that came in
 // with the old ones. The next master is handed the new ones.
 //
-// A master paired with a code keeps its credential as before: nothing is
-// replaced until the slave itself undoes the pairing.
+// Every pairing that is let in, by a click or by a code, also makes new
+// credentials before it answers (see setCredentialRotator in http-peer), so a
+// credential left from an older pairing never opens the link again.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
