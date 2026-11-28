@@ -132,13 +132,16 @@ test('resolveServerDirectHost and server lifecycle enforce TLS coverage and clea
     await startServer({ port: 0, skipOsc: true, skipCerts: true, skipProjectDetector: true });
     const okTok = bs.peerToken === 'stale-direct' && /^[0-9a-f]{32}$/.test(bs.directToken);
     assert.equal(okTok && bs.directToken !== 'stale-direct' && bs.directHost === '', true);
-    assert.deepEqual(callPairRaw(), { peerToken: 'stale-direct', directToken: bs.directToken });
+    // A pairing that is let in hands out new credentials, never the stored ones.
+    const paired = callPairRaw();
+    assert.notEqual(paired.peerToken, 'stale-direct');
+    assert.deepEqual(paired, { peerToken: bs.peerToken, directToken: bs.directToken });
     const snap = JSON.stringify({ s: bs.manager?.getState(), p: bs.peerStatuses });
     assert.equal(snap.includes(bs.directToken), false);
     hp.setDirectHost('192.168.1.44');
     await stopServer();
     assert.equal(bs.directToken === '' && bs.directHost === '', true);
-    assert.deepEqual(callPairRaw(), { peerToken: 'stale-direct' });
+    assert.deepEqual(callPairRaw(), { peerToken: paired.peerToken });
   } finally {
     await stopServer();
     rmCtx(dir);
