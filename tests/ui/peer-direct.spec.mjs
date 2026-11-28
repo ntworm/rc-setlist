@@ -23,8 +23,8 @@ const COPY = {
 };
 const HOLD_PAST_GATE_MS = 700;
 
-/** A slave that answers the direct handshake and confirms every command. */
-async function startFakeSlave() {
+/** A slave that answers the direct handshake and confirms every command, unless `silent`. */
+async function startFakeSlave({ silent = false } = {}) {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await new Promise((resolve) => server.once('listening', resolve));
   const received = [];
@@ -34,7 +34,7 @@ async function startFakeSlave() {
       received.push(msg);
       if (msg.type === 'handshake') {
         socket.send(JSON.stringify({ type: 'handshake_ack', stateVersion: 1, transportSeq: 0 }));
-      } else if (typeof msg.commandId === 'string') {
+      } else if (typeof msg.commandId === 'string' && !silent) {
         socket.send(
           JSON.stringify({ type: 'direct_ack', commandId: msg.commandId, result: 'confirmed' }),
         );
@@ -62,12 +62,16 @@ async function emit(request, payload) {
   await request.post('/__test__/emit', { data: payload });
 }
 
-function directTargets(slave) {
+function directTargets(...slaves) {
   return {
     type: 'direct_targets',
-    targets: [
-      { key: `127.0.0.1:${slave.port}`, host: '127.0.0.1', port: slave.port, directToken: 'dt' },
-    ],
+    followingCount: slaves.length,
+    targets: slaves.map((slave) => ({
+      key: `127.0.0.1:${slave.port}`,
+      host: '127.0.0.1',
+      port: slave.port,
+      directToken: 'dt',
+    })),
   };
 }
 
@@ -133,6 +137,76 @@ test('a read-only page never opens the direct path', async ({ page, request }) =
     await page.waitForTimeout(300);
     expect(slave.received.length).toBe(0);
     await expect(page.locator('#peerPathBadge')).toBeHidden();
+  } finally {
+    await slave.close();
+  }
+});
+
+test('two slaves: a master-down Stop reaches the live one and the silent one alarms', async ({
+  page,
+  request,
+}) => {
+  const live = await startFakeSlave();
+  const silent = await startFakeSlave({ silent: true });
+  try {
+    await openStage(page, 'en');
+    await emit(request, directTargets(live, silent));
+    await expect(page.locator('#peerPathBadge')).toHaveText(COPY.en.dual);
+    await request.post('/__test__/master-down', { data: { down: true } });
+    await expect(page.locator('#statusText')).toHaveText(COPY.en.lost);
+    await holdStop(page);
+    await expect.poll(() => live.received.filter((m) => m.type === 'stop').length).toBe(1);
+    await expect.poll(() => silent.received.filter((m) => m.type === 'stop').length).toBe(1);
+    await expect(page.locator('#peerCommandAlert')).toContainText('SLAVE STILL NOT STOPPED');
+  } finally {
+    await request.post('/__test__/master-down', { data: { down: false } });
+    await live.close();
+    await silent.close();
+  }
+});
+
+test('Panel Lock on master loss keeps the overlay away and Stop returns on unlock', async ({
+  page,
+  request,
+}) => {
+  const slave = await startFakeSlave();
+  try {
+    await page.addInitScript(() => localStorage.setItem('bridge_locked', 'true'));
+    await openStage(page, 'en');
+    await emit(request, directTargets(slave));
+    await expect(page.locator('#peerPathBadge')).toHaveText(COPY.en.dual);
+    await request.post('/__test__/master-down', { data: { down: true } });
+    await expect(page.locator('#statusText')).toHaveText(COPY.en.lost);
+    await expect(page.locator('#networkErrorOverlay')).not.toHaveClass(/visible/);
+    await expect(page.locator('#btnStop')).toBeDisabled();
+    await page.locator('#btnLock').click();
+    await expect(page.locator('#btnStop')).toBeEnabled();
+    await holdStop(page);
+    await expect.poll(() => slave.received.filter((m) => m.type === 'stop').length).toBe(1);
+  } finally {
+    await request.post('/__test__/master-down', { data: { down: false } });
+    await slave.close();
+  }
+});
+
+test('a following slave without a direct target shows Single path only', async ({
+  page,
+  request,
+}) => {
+  const slave = await startFakeSlave();
+  try {
+    await openStage(page, 'pt-BR');
+    await emit(request, { ...directTargets(slave), followingCount: 2 });
+    await expect.poll(() => slave.received.some((m) => m.type === 'sync_confirm')).toBe(true);
+    await expect(page.locator('#peerPathBadge')).toHaveText(COPY['pt-BR'].single);
+    // The select is disabled while Live plays, so the change goes in the way the
+    // locale spec sends it.
+    await page.evaluate(() => {
+      const select = document.querySelector('#languageSelect');
+      select.value = 'en';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(page.locator('#peerPathBadge')).toHaveText(COPY.en.single);
   } finally {
     await slave.close();
   }

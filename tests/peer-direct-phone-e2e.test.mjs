@@ -135,6 +135,8 @@ after(async () => {
 test('the controller phone receives one direct target per paired slave', async () => {
   const targets = await waitFor(() => latestTargets()?.length === 2 && latestTargets(), 5000);
   assert.ok(targets, 'direct_targets lists both slaves');
+  const frames = ctx.phoneMessages.filter((m) => m.type === 'direct_targets');
+  assert.equal(frames.at(-1).followingCount, 2);
   const keys = targets.map((t) => t.key);
   assert.equal(new Set(keys).size, 2);
   for (const t of targets) {
@@ -184,6 +186,13 @@ test('a phone play goes through the master and straight to both slaves, once eac
   for (const slave of ctx.slaves) {
     assert.equal(await executedCount(slave, id), 1, 'each slave runs the play exactly once');
   }
+});
+
+test('a direct socket answers the liveness ping', async () => {
+  const d = ctx.direct[0];
+  d.ws.send(JSON.stringify({ type: 'rtt_ping', t0: 42 }));
+  const pong = await waitFor(() => d.messages.find((m) => m.type === 'rtt_pong'), 3000);
+  assert.equal(pong?.t0, 42);
 });
 
 test('with the master gone, a direct stop still reaches every slave', async () => {

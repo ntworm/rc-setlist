@@ -14,6 +14,9 @@
 
   const RECONNECT_BASE_MS = 1_000;
   const RECONNECT_MAX_MS = 10_000;
+  const HANDSHAKE_TIMEOUT_MS = 5_000;
+  const PING_INTERVAL_MS = 2_000;
+  const SILENCE_LIMIT_MS = 6_000;
   const FALLBACK_TTL_MS = 1_000;
   const FALLBACK_ACK_WAIT_MS = 1_500;
   const MAX_REMEMBERED = 512;
@@ -31,22 +34,24 @@
     return `${target.key}|${target.host}|${target.port}|${target.directToken}`;
   }
 
+  function isValidTarget(t) {
+    return Boolean(
+      t &&
+      typeof t.key === 'string' &&
+      t.key !== '' &&
+      typeof t.host === 'string' &&
+      t.host !== '' &&
+      Number.isInteger(t.port) &&
+      t.port > 0 &&
+      t.port <= 65535 &&
+      typeof t.directToken === 'string' &&
+      t.directToken !== '',
+    );
+  }
+
   /** Keeps only well-formed targets from a `direct_targets` frame. */
   function readTargets(raw) {
-    if (!Array.isArray(raw)) return [];
-    return raw.filter(
-      (t) =>
-        t &&
-        typeof t.key === 'string' &&
-        t.key !== '' &&
-        typeof t.host === 'string' &&
-        t.host !== '' &&
-        Number.isInteger(t.port) &&
-        t.port > 0 &&
-        t.port <= 65535 &&
-        typeof t.directToken === 'string' &&
-        t.directToken !== '',
-    );
+    return Array.isArray(raw) ? raw.filter(isValidTarget) : [];
   }
 
   /** The command name the health bar shows for a wire command type. */
@@ -76,12 +81,26 @@
 
   /**
    * Says how many paths a controller phone has to the slaves: `dual` when the
-   * master and every slave answer, `single` when one of them does not, `none`
-   * when there is no slave to reach.
+   * master and every following slave answer straight, `single` when one of them
+   * does not, `none` when there is no following slave. A following slave that
+   * has no direct target (paired before 1.3.0) counts as one that does not answer.
    */
-  function summarizePaths(targetCount, syncedCount, masterOpen) {
-    if (targetCount === 0) return 'none';
-    return masterOpen && syncedCount === targetCount ? 'dual' : 'single';
+  function summarizePaths(followingCount, syncedCount, masterOpen) {
+    if (followingCount === 0) return 'none';
+    return masterOpen && syncedCount >= followingCount ? 'dual' : 'single';
+  }
+
+  function peerEvent(target, commandId, commandType, status, reason) {
+    return {
+      type: 'peer_command_status',
+      peerKey: target.key,
+      host: target.host,
+      port: target.port,
+      commandId,
+      commandType,
+      status,
+      ...(reason ? { reason } : {}),
+    };
   }
 
   function openSocket(ctx, entry) {
@@ -96,39 +115,54 @@
     }
     entry.socket = socket;
     entry.synced = false;
+    entry.lastSeen = ctx.now();
     socket.onopen = () => {
       socket.send(JSON.stringify({ type: 'handshake', clientId: ctx.clientId }));
     };
     socket.onmessage = (event) => onSocketMessage(ctx, entry, socket, event);
     socket.onclose = () => onSocketClosed(ctx, entry, socket);
     socket.onerror = () => {};
+    ensureTicker(ctx);
+  }
+
+  function onHandshakeAck(ctx, entry, socket, msg) {
+    socket.send(JSON.stringify({ type: 'sync_confirm', stateVersion: msg.stateVersion }));
+    entry.synced = true;
+    entry.attempts = 0;
+    const queued = entry.queuedStop;
+    entry.queuedStop = null;
+    if (queued) socket.send(JSON.stringify(queued));
+    ctx.onStatusChange();
   }
 
   function onSocketMessage(ctx, entry, socket, event) {
+    if (entry.socket !== socket) return;
+    // Any frame proves the slave is alive, an error to a ping from an older slave included.
+    entry.lastSeen = ctx.now();
     let msg;
     try {
       msg = JSON.parse(event.data);
     } catch {
       return;
     }
-    if (!msg || entry.socket !== socket) return;
-    if (msg.type === 'handshake_ack') {
-      socket.send(JSON.stringify({ type: 'sync_confirm', stateVersion: msg.stateVersion }));
-      entry.synced = true;
-      entry.attempts = 0;
-      ctx.onStatusChange();
-    } else if (msg.type === 'direct_ack' && typeof msg.commandId === 'string') {
+    if (!msg) return;
+    if (msg.type === 'handshake_ack') onHandshakeAck(ctx, entry, socket, msg);
+    else if (msg.type === 'direct_ack' && typeof msg.commandId === 'string') {
       onDirectAck(ctx, entry.target, msg);
     }
   }
 
-  function onSocketClosed(ctx, entry, socket) {
-    if (entry.socket !== socket) return;
+  function markClosed(ctx, entry) {
     const wasSynced = entry.synced;
     entry.socket = null;
     entry.synced = false;
     if (wasSynced) ctx.onStatusChange();
     if (ctx.entries.get(entry.target.key) === entry) scheduleReconnect(ctx, entry);
+  }
+
+  function onSocketClosed(ctx, entry, socket) {
+    if (entry.socket !== socket) return;
+    markClosed(ctx, entry);
   }
 
   function scheduleReconnect(ctx, entry) {
@@ -141,9 +175,55 @@
     }, delay);
   }
 
+  /** Drops a socket that never finished its handshake or went silent. */
+  function dropStale(ctx, entry) {
+    const socket = entry.socket;
+    try {
+      socket?.close(4000, 'direct link silent');
+    } catch {
+      // already closing
+    }
+    markClosed(ctx, entry);
+  }
+
+  function checkEntry(ctx, entry, now) {
+    if (!entry.socket) return;
+    const limit = entry.synced ? SILENCE_LIMIT_MS : HANDSHAKE_TIMEOUT_MS;
+    if (now - entry.lastSeen > limit) {
+      dropStale(ctx, entry);
+      return;
+    }
+    if (!entry.synced) return;
+    try {
+      entry.socket.send(JSON.stringify({ type: 'rtt_ping', t0: now }));
+    } catch {
+      // the close handler takes it from here
+    }
+  }
+
+  /** One timer for every socket: pings the synced ones and drops the silent ones. */
+  function ensureTicker(ctx) {
+    if (ctx.ticker || ctx.entries.size === 0) return;
+    ctx.ticker = ctx.setTimer(() => {
+      ctx.ticker = null;
+      const now = ctx.now();
+      for (const entry of [...ctx.entries.values()]) checkEntry(ctx, entry, now);
+      ensureTicker(ctx);
+    }, PING_INTERVAL_MS);
+  }
+
+  function clearFallbacksFor(ctx, peerKey) {
+    for (const [key, fallback] of [...ctx.fallbacks]) {
+      if (!key.endsWith(`::${peerKey}`)) continue;
+      ctx.clearTimer(fallback.timer);
+      ctx.fallbacks.delete(key);
+    }
+  }
+
   function closeEntry(ctx, entry) {
     if (entry.retryTimer) ctx.clearTimer(entry.retryTimer);
     entry.retryTimer = null;
+    clearFallbacksFor(ctx, entry.target.key);
     const socket = entry.socket;
     entry.socket = null;
     entry.synced = false;
@@ -152,6 +232,14 @@
     } catch {
       // already closing
     }
+  }
+
+  /** What a direct answer to a command the master never saw means for the health bar. */
+  function fallbackStatus(fallback, msg) {
+    if (CONFIRMED_RESULTS.has(msg.result)) return msg.result;
+    // A slave in Independent refuses on purpose; that is not a stop that failed.
+    if (msg.reason === 'independent') return null;
+    return fallback.commandType === 'stop' ? 'stop_unacked' : msg.result;
   }
 
   function onDirectAck(ctx, target, msg) {
@@ -163,19 +251,16 @@
     }
     const confirmed = CONFIRMED_RESULTS.has(msg.result);
     if (confirmed) remember(ctx.confirmed, key, true);
+    const commandType = ctx.commandTypes.get(msg.commandId) || 'command';
     // Through the master the master reports the outcome; a direct answer only
     // adds a confirmation. Without the master the direct answer is all there is.
-    if (!confirmed && !fallback) return;
-    ctx.onCommandStatus({
-      type: 'peer_command_status',
-      peerKey: target.key,
-      host: target.host,
-      port: target.port,
-      commandId: msg.commandId,
-      commandType: ctx.commandTypes.get(msg.commandId) || 'command',
-      status: msg.result,
-      ...(msg.reason ? { reason: msg.reason } : {}),
-    });
+    if (!fallback) {
+      if (confirmed) ctx.onCommandStatus(peerEvent(target, msg.commandId, commandType, msg.result));
+      return;
+    }
+    const status = fallbackStatus(fallback, msg);
+    if (status)
+      ctx.onCommandStatus(peerEvent(target, msg.commandId, commandType, status, msg.reason));
   }
 
   function sendToSynced(ctx, frame) {
@@ -197,22 +282,16 @@
     const key = `${commandId}::${target.key}`;
     const timer = ctx.setTimer(() => {
       ctx.fallbacks.delete(key);
-      ctx.onCommandStatus({
-        type: 'peer_command_status',
-        peerKey: target.key,
-        host: target.host,
-        port: target.port,
-        commandId,
-        commandType,
-        status: commandType === 'stop' ? 'stop_unacked' : 'expired',
-        reason: 'timeout',
-      });
+      const status = commandType === 'stop' ? 'stop_unacked' : 'expired';
+      ctx.onCommandStatus(peerEvent(target, commandId, commandType, status, 'timeout'));
     }, FALLBACK_ACK_WAIT_MS);
-    ctx.fallbacks.set(key, { timer });
+    ctx.fallbacks.set(key, { timer, commandType });
   }
 
-  function setTargets(ctx, rawTargets) {
+  function setTargets(ctx, rawTargets, followingCount) {
     const next = new Map(readTargets(rawTargets).map((t) => [t.key, t]));
+    ctx.followingCount =
+      Number.isInteger(followingCount) && followingCount >= 0 ? followingCount : 0;
     for (const [key, entry] of [...ctx.entries]) {
       const wanted = next.get(key);
       if (wanted && targetSignature(wanted) === targetSignature(entry.target)) {
@@ -223,11 +302,33 @@
       ctx.entries.delete(key);
     }
     for (const [key, target] of next) {
-      const entry = { target, socket: null, synced: false, attempts: 0, retryTimer: null };
+      const entry = {
+        target,
+        socket: null,
+        synced: false,
+        attempts: 0,
+        retryTimer: null,
+        lastSeen: 0,
+        queuedStop: null,
+      };
       ctx.entries.set(key, entry);
       openSocket(ctx, entry);
     }
     ctx.onStatusChange();
+  }
+
+  /** Records when the phone sent a command, so its ack can say how much time is left. */
+  function noteSent(ctx, commandId) {
+    if (typeof commandId === 'string' && commandId !== '')
+      remember(ctx.sentAt, commandId, ctx.now());
+  }
+
+  /** The time a relayed command has left once the phone's own wait is taken off. */
+  function remainingTtl(ctx, ack) {
+    if (typeof ack.deadlineMs !== 'number') return null;
+    const sentAt = ctx.sentAt.get(ack.commandId);
+    if (sentAt === undefined) return ack.deadlineMs;
+    return Math.round(ack.deadlineMs - (ctx.now() - sentAt));
   }
 
   function forwardAck(ctx, ack) {
@@ -235,12 +336,10 @@
     const wireType = ack.wireCommand.type;
     if (typeof wireType !== 'string') return 0;
     remember(ctx.commandTypes, ack.commandId, commandTypeOf(wireType));
-    const frame = buildDirectFrame(
-      ack.wireCommand,
-      ack.commandId,
-      ack.deadlineMs,
-      ack.transportSeq,
-    );
+    const ttlMs = remainingTtl(ctx, ack);
+    // Never hand a slave a command whose time ran out on the way back.
+    if (ttlMs !== null && ttlMs <= 0) return 0;
+    const frame = buildDirectFrame(ack.wireCommand, ack.commandId, ttlMs, ack.transportSeq);
     return sendToSynced(ctx, frame).length;
   }
 
@@ -250,20 +349,23 @@
     const commandId = `direct-${ctx.clientId}-${ctx.now()}-${ctx.seq}`;
     remember(ctx.commandTypes, commandId, type);
     const ttlMs = type === 'stop' ? null : FALLBACK_TTL_MS;
-    const reached = sendToSynced(ctx, buildDirectFrame({ type }, commandId, ttlMs, null));
-    for (const target of reached) {
-      ctx.onCommandStatus({
-        type: 'peer_command_status',
-        peerKey: target.key,
-        host: target.host,
-        port: target.port,
-        commandId,
-        commandType: type,
-        status: 'pending',
-      });
+    const frame = buildDirectFrame({ type }, commandId, ttlMs, null);
+    const reached = sendToSynced(ctx, frame);
+    const watched = [...reached];
+    if (type === 'stop') {
+      // A slave whose socket is down gets the Stop as soon as it answers again,
+      // and alarms if it does not answer in time.
+      for (const entry of ctx.entries.values()) {
+        if (entry.synced && entry.socket) continue;
+        entry.queuedStop = frame;
+        watched.push(entry.target);
+      }
+    }
+    for (const target of watched) {
+      ctx.onCommandStatus(peerEvent(target, commandId, type, 'pending'));
       armFallbackTimeout(ctx, target, commandId, type);
     }
-    return { commandId, reached: reached.length };
+    return { commandId, reached: reached.length, watched: watched.length };
   }
 
   function filterPeerAlerts(ctx, peerAlerts) {
@@ -287,14 +389,13 @@
     return count;
   }
 
-  /**
-   * Creates the direct path of one controller page.
-   *
-   * `onStatusChange` runs when a slave socket opens or drops; `onCommandStatus`
-   * receives `peer_command_status`-shaped events for the health bar.
-   */
-  function createPeerDirect(options) {
-    const ctx = {
+  function pathSummary(ctx, masterOpen) {
+    const following = Math.max(ctx.followingCount, ctx.entries.size);
+    return summarizePaths(following, syncedCount(ctx), masterOpen);
+  }
+
+  function createContext(options) {
+    return {
       WebSocketImpl: options.WebSocketImpl,
       protocol: options.protocol === 'http:' ? 'ws:' : 'wss:',
       clientId: options.clientId || Math.random().toString(36).slice(2, 10),
@@ -306,17 +407,36 @@
       entries: new Map(),
       confirmed: new Map(),
       commandTypes: new Map(),
+      sentAt: new Map(),
       fallbacks: new Map(),
+      followingCount: 0,
+      ticker: null,
       seq: 0,
+      idSeq: 0,
     };
+  }
+
+  /**
+   * Creates the direct path of one controller page.
+   *
+   * `onStatusChange` runs when a slave socket opens or drops; `onCommandStatus`
+   * receives `peer_command_status`-shaped events for the health bar.
+   */
+  function createPeerDirect(options) {
+    const ctx = createContext(options);
     return Object.freeze({
-      setTargets: (targets) => setTargets(ctx, targets),
-      clearTargets: () => setTargets(ctx, []),
+      setTargets: (targets, followingCount) => setTargets(ctx, targets, followingCount),
+      clearTargets: () => setTargets(ctx, [], 0),
+      newCommandId: () => {
+        ctx.idSeq += 1;
+        return `stage-${ctx.clientId}-${ctx.now()}-${ctx.idSeq}`;
+      },
+      noteSent: (commandId) => noteSent(ctx, commandId),
       forwardAck: (ack) => forwardAck(ctx, ack),
       sendFallback: (type) => sendFallback(ctx, type),
       hasOpenDirectSocket: () => syncedCount(ctx) > 0,
       targetCount: () => ctx.entries.size,
-      pathSummary: (masterOpen) => summarizePaths(ctx.entries.size, syncedCount(ctx), masterOpen),
+      pathSummary: (masterOpen) => pathSummary(ctx, masterOpen),
       filterPeerAlerts: (peerAlerts) => filterPeerAlerts(ctx, peerAlerts),
       isAlertCoveredByDirect: (payload) => isAlertCoveredByDirect(ctx, payload),
     });

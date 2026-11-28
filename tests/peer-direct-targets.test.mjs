@@ -20,7 +20,7 @@ function source(key, config, followMode = 'follow') {
 }
 
 test('buildDirectTargets lists slaves with a direct token, skipping independent ones', () => {
-  const targets = buildDirectTargets([
+  const { targets, followingCount } = buildDirectTargets([
     source('b:4444', { host: '10.0.0.3', directToken: 'tb', directHost: '192.168.0.3' }),
     source('a:4444', { host: '10.0.0.2', directToken: 'ta' }),
     source('c:4444', { host: '10.0.0.4' }),
@@ -35,12 +35,29 @@ test('buildDirectTargets lists slaves with a direct token, skipping independent 
       ['e:4444', '10.0.0.6', 'te'],
     ],
   );
+  // c has no direct token (paired before 1.3.0) but still follows the master.
+  assert.equal(followingCount, 4);
+});
+
+test('a link stopped on a changed certificate or another version gets no direct target', () => {
+  const stopped = { ...source('a:4444', { host: 'h1', directToken: 't1' }), stopped: true };
+  const cert = source('b:4444', { host: 'h2', directToken: 't2' });
+  cert.state.fingerprintMismatch = true;
+  const version = source('c:4444', { host: 'h3', directToken: 't3' });
+  version.state.versionMismatch = true;
+  const ok = source('d:4444', { host: 'h4', directToken: 't4' });
+  const frame = buildDirectTargets([stopped, cert, version, ok]);
+  assert.deepEqual(
+    frame.targets.map((t) => t.key),
+    ['d:4444'],
+  );
+  assert.equal(frame.followingCount, 1);
 });
 
 test('remote follow mode wins over the stored state', () => {
   const s = source('a:4444', { host: 'h', directToken: 't' });
   s.remoteFollowMode = () => 'independent';
-  assert.equal(buildDirectTargets([s]).length, 0);
+  assert.equal(buildDirectTargets([s]).targets.length, 0);
 });
 
 test('publishDirectTargets sends only when the list changed', () => {
@@ -50,14 +67,15 @@ test('publishDirectTargets sends only when the list changed', () => {
   try {
     resetDirectTargets();
     const list = [{ key: 'a', host: 'h', port: 1, directToken: 't' }];
-    publishDirectTargets(list);
-    publishDirectTargets([...list]);
-    publishDirectTargets([]);
+    publishDirectTargets({ targets: list, followingCount: 1 });
+    publishDirectTargets({ targets: [...list], followingCount: 1 });
+    publishDirectTargets({ targets: [], followingCount: 1 });
     assert.equal(sent.length, 2);
     assert.equal(sent[0].type, 'direct_targets');
+    assert.equal(sent[0].followingCount, 1);
     assert.deepEqual(sent[1].targets, []);
     resetDirectTargets();
-    publishDirectTargets([]);
+    publishDirectTargets({ targets: [], followingCount: 1 });
     assert.equal(sent.length, 3);
   } finally {
     bridgeState.wsServer = saved;

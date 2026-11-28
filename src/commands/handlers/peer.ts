@@ -84,7 +84,10 @@ function resolveRole(roleOrIsPeer: ConnectionRole | boolean): ConnectionRole {
 }
 
 function directCommandRejection(msg: ClientMessage): PeerCommandRejection | null {
-  if (msg.type === 'handshake' || msg.type === 'sync_confirm') return null;
+  // rtt_ping is the phone's liveness probe; it carries no command.
+  if (msg.type === 'handshake' || msg.type === 'sync_confirm' || msg.type === 'rtt_ping') {
+    return null;
+  }
   if (!DIRECT_TRANSPORT_TYPES.has(msg.type)) {
     return { code: 'unauthorized', message: 'Unauthorized: command not allowed for direct link.' };
   }

@@ -79,9 +79,10 @@ test('payloadFields and peerCommandRejection enforce role matrices', () => {
       : { type: 'set_panic', active, commandId: cid };
   const acts = byT('play stop jump_time', { commandId: 'd1' });
   chk('direct', null, [...byT('handshake sync_confirm'), ...acts, sp(true, 'd4'), sp(false, 'd5')]);
+  chk('direct', null, [{ type: 'rtt_ping', t0: 1 }]);
   const miss = [...byT('play stop jump_time'), ...byT('play stop jump_time', { commandId: ' \t' })];
   chk('direct', 'invalid_message', [...miss, sp(true), sp(false, '')]);
-  chk('direct', 'unauthorized', byT('rtt_ping jump set_mode peer_command', { commandId: 'x' }));
+  chk('direct', 'unauthorized', byT('jump set_mode peer_command', { commandId: 'x' }));
   chk('browser', null, [{ type: 'rtt_ping', t0: 1 }]);
   const po =
     'jump_time peer_upstream_result setlist_chunk peer_hb peer_hb_ack peer_target peer_command';
@@ -126,7 +127,7 @@ test('decodeClientMessage validates ttlMs/transportSeq, peer_command inner, and 
   bad([{ type: 'rtt_ping' }, ...[-1, null, '1'].map((t0) => ({ type: 'rtt_ping', t0 }))]);
 });
 
-test('direct handshake_ack is minimal, rtt_ping is browser-only, and errors keep commandId', async () => {
+test('direct handshake_ack is minimal, rtt_ping answers browsers and direct phones only, and errors keep commandId', async () => {
   await withServer(null, async ({ open }) => {
     const toks = [bs.directToken, bs.authToken, '', bs.peerToken];
     const [dir, ctrl, view, peer] = await Promise.all(toks.map(open));
@@ -134,9 +135,10 @@ test('direct handshake_ack is minimal, rtt_ping is browser-only, and errors keep
     send(ctrl, { type: 'rtt_ping', t0: 12.5, commandId: 'rp-b' });
     send(dir, { type: 'rtt_ping', t0: 12.5, commandId: 'rp-d' });
     send(peer, { type: 'rtt_ping', t0: 12.5, commandId: 'rp-p' });
-    const e1 = [await errAt(dir, 'e-ns'), await errAt(dir, 'rp-d'), await errAt(peer, 'rp-p')];
-    eq(e1, ['not_synchronized', 'unauthorized', 'unauthorized']);
+    const e1 = [await errAt(dir, 'e-ns'), await errAt(peer, 'rp-p')];
+    eq(e1, ['not_synchronized', 'unauthorized']);
     eq(await msgBy(ctrl, (m) => m.type === 'rtt_pong'), { type: 'rtt_pong', t0: 12.5 });
+    eq(await msgBy(dir, (m) => m.type === 'rtt_pong'), { type: 'rtt_pong', t0: 12.5 });
     const [dAck, bAck] = [(await syncWs(dir, 'd-1')).ack, (await syncWs(ctrl, 'b-1')).ack];
     await syncWs(view, 'v-1');
     is(!('state' in dAck) && typeof dAck.transportSeq === 'number', true);
@@ -181,8 +183,8 @@ test('direct strips meta before CommandBus, holds handlePeerTarget, and drops du
     resetPeerFollowRuntime();
     eq(runT(), ['none', 'none', 'seek_stopped']);
     send(dir, { type: 'stop', commandId: 'd-stop', ttlMs: 500, transportSeq: 4 });
-    send(dir, { type: 'rtt_ping', t0: 1, commandId: 'fence-d' });
-    is(await errAt(dir, 'fence-d'), 'unauthorized');
+    send(dir, { type: 'rtt_ping', t0: 77 });
+    await msgBy(dir, (m) => m.type === 'rtt_pong' && m.t0 === 77);
     is(!dir.msgs.some((m) => m.type === 'command_status'), true);
     send(ctrl, { type: 'stop', commandId: 'b-stop' });
     const isB = (m) => m.type === 'command_status' && m.commandId === 'b-stop';

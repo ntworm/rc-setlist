@@ -489,15 +489,14 @@ celular o mesmo comando, e o celular o repete a cada slave com o mesmo id. Um
 slave que ouve o comando duas vezes o executa uma vez. Com um master e dois ou
 três slaves, o celular abre uma conexão direta por slave.
 
-O selo embaixo do transporte diz quantos caminhos o celular tem:
+O selo acima do transporte diz quantos caminhos o celular tem:
 
 - **Dois caminhos**: o master e cada slave que segue respondem ao celular.
-- **Um caminho só**: o master ou pelo menos um slave não responde direto ao
-  celular. Os comandos seguem pelo master; nada quebra.
+- **Um caminho só**: o master ou pelo menos um slave não responde direto ao celular. Os comandos seguem pelo master; nada quebra.
 
 Se o master cair no meio do show, o celular mantém **Stop** e **Play** para os
-slaves que ainda alcança, e a linha de status diz _Computador principal caiu —
-Play e Stop vão direto aos slaves_. Saltos precisam do master, porque só o
+slaves que ainda alcança, e a linha de status diz "Computador principal caiu —
+Play e Stop vão direto aos slaves". Saltos precisam do master, porque só o
 master sabe onde uma música cai em cada slave.
 
 O caminho direto precisa de duas coisas em cada slave: um pareamento feito com

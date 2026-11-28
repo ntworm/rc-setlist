@@ -116,9 +116,21 @@ export interface DirectTarget {
   directToken: string;
 }
 
+/** What the master hands a controller phone in a `direct_targets` frame. */
+export interface DirectTargetsFrame {
+  targets: DirectTarget[];
+  /** Every slave that follows the master, with a direct target or not. */
+  followingCount: number;
+}
+
 /** Minimal outbound link surface needed to list the direct targets of the phone. */
 export interface DirectTargetSource extends FollowModeTargetView {
   readonly key: string;
+  readonly stopped?: boolean;
+  readonly state: FollowModeTargetView['state'] & {
+    readonly fingerprintMismatch?: boolean;
+    readonly versionMismatch?: boolean;
+  };
   readonly config: {
     readonly host: string;
     readonly port: number;
@@ -128,16 +140,30 @@ export interface DirectTargetSource extends FollowModeTargetView {
 }
 
 /**
- * Lists the paired slaves a controller phone can reach straight: every slave
- * that handed out a direct token when it was paired and does not run on its
- * own. A slave paired before the direct token existed stays on the master
- * path alone until it is paired again.
+ * Whether the master relays to this slave at all: a link stopped on a changed
+ * certificate or another protocol version gets nothing, straight or relayed.
  */
-export function buildDirectTargets(sources: Iterable<DirectTargetSource>): DirectTarget[] {
+function isFollowingSlave(source: DirectTargetSource): boolean {
+  if (source.stopped === true || source.state.fingerprintMismatch === true) return false;
+  if (source.state.versionMismatch === true) return false;
+  return !isIndependentTarget(source);
+}
+
+/**
+ * Lists the paired slaves a controller phone can reach straight: every
+ * following slave that handed out a direct token when it was paired. A slave
+ * paired before the direct token existed stays on the master path alone until
+ * it is paired again; it still counts in `followingCount`, so the phone knows
+ * one path is missing.
+ */
+export function buildDirectTargets(sources: Iterable<DirectTargetSource>): DirectTargetsFrame {
   const targets: DirectTarget[] = [];
+  let followingCount = 0;
   for (const source of sources) {
+    if (!isFollowingSlave(source)) continue;
+    followingCount += 1;
     const token = source.config.directToken;
-    if (!token || isIndependentTarget(source)) continue;
+    if (!token) continue;
     targets.push({
       key: source.key,
       host: source.config.directHost || source.config.host,
@@ -145,20 +171,21 @@ export function buildDirectTargets(sources: Iterable<DirectTargetSource>): Direc
       directToken: token,
     });
   }
-  return targets.sort((a, b) => a.key.localeCompare(b.key));
+  targets.sort((a, b) => a.key.localeCompare(b.key));
+  return { targets, followingCount };
 }
 
 let lastPublishedTargets = '';
 
 /** Sends the direct target list to every controller when it changed since the last send. */
-export function publishDirectTargets(targets: DirectTarget[]): void {
+export function publishDirectTargets(frame: DirectTargetsFrame): void {
   const server = bridgeState.wsServer;
   // Test doubles of the server may not carry every method.
   if (!server || typeof server.sendToControllers !== 'function') return;
-  const json = JSON.stringify(targets);
+  const json = JSON.stringify(frame);
   if (json === lastPublishedTargets) return;
   lastPublishedTargets = json;
-  server.sendToControllers({ type: 'direct_targets', targets });
+  server.sendToControllers({ type: 'direct_targets', ...frame });
 }
 
 /** Forgets the last published list, so the next publish always sends. */

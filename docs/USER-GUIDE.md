@@ -479,15 +479,14 @@ phone the same command, and the phone repeats it to each slave with the same id.
 A slave that hears a command twice runs it once. With one master and two or
 three slaves, the phone opens one direct connection per slave.
 
-The badge under the transport says how many paths the phone has:
+The badge above the transport says how many paths the phone has:
 
 - **Dual path**: the master and every following slave answer the phone.
-- **Single path only**: the master or at least one slave does not answer the
-  phone straight. Commands still go through the master; nothing breaks.
+- **Single path only**: the master or at least one slave does not answer the phone straight. Commands still go through the master; nothing breaks.
 
 If the master drops in the middle of a show, the phone keeps **Stop** and
-**Play** for the slaves it still reaches, and the status line says _Main
-computer lost — Play and Stop go straight to the slaves_. Jumps need the
+**Play** for the slaves it still reaches, and the status line says "Main
+computer lost — Play and Stop go straight to the slaves". Jumps need the
 master, because only the master knows where a song lands on each slave.
 
 The direct path needs two things on each slave: a pairing made with RC Setlist

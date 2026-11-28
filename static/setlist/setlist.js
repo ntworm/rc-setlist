@@ -70,6 +70,7 @@ let ws;
 // The second path: one socket straight to each paired slave. It stays open
 // when the master drops, so Stop and Play still reach the slaves.
 let directControllerEligible = false;
+let stopHoldController = null;
 const peerDirect = window.RcPeerDirect?.createPeerDirect({
   WebSocketImpl: window.WebSocket,
   protocol: window.location.protocol,
@@ -286,6 +287,8 @@ function toggleLock() {
   isLocked = !isLocked;
   localStorage.setItem('bridge_locked', isLocked);
   updateLockVisuals();
+  // With the master gone nothing else repaints Stop and Play after an unlock.
+  if (!isMasterOpen()) updateTransportAvailability();
 }
 
 function showLockWarning() {
@@ -1052,15 +1055,23 @@ function isMasterOpen() {
   return Boolean(ws && ws.readyState === WebSocket.OPEN);
 }
 
-/** Whether Play and Stop can go straight to the slaves while the master is gone. */
-function canUseDirectFallback() {
+/** Whether a slave still answers straight while the master is gone. */
+function hasDirectFallbackPath() {
   return Boolean(
-    directControllerEligible &&
-    !isMasterOpen() &&
-    lastState &&
-    !isLocked &&
-    peerDirect?.hasOpenDirectSocket(),
+    directControllerEligible && !isMasterOpen() && lastState && peerDirect?.hasOpenDirectSocket(),
   );
+}
+
+/** Whether Play and Stop can go straight to the slaves now: the path, and no Panel Lock. */
+function canUseDirectFallback() {
+  return hasDirectFallbackPath() && !isLocked;
+}
+
+/** Shows the master-lost line instead of the connection overlay. */
+function showDirectFallback() {
+  document.getElementById('networkErrorOverlay').classList.remove('visible');
+  document.body.classList.remove('connection-stale', 'connection-empty');
+  statusText.textContent = t('status.masterLostDirect');
 }
 
 function canUseStop() {
@@ -1083,10 +1094,8 @@ function onDirectPathChange() {
   renderPathBadge();
   if (isMasterOpen()) return;
   updateTransportAvailability();
-  const overlay = document.getElementById('networkErrorOverlay');
-  if (canUseDirectFallback()) {
-    overlay.classList.remove('visible');
-    statusText.textContent = t('status.masterLostDirect');
+  if (hasDirectFallbackPath()) {
+    showDirectFallback();
   } else if (lastState) {
     peerHealthUi?.reset();
     showConnectionFailure();
@@ -1104,7 +1113,7 @@ function resetPeerViewOnMasterLoss() {
 /** Tells the operator the master is gone, and whether Stop still reaches the slaves. */
 function reportMasterLoss() {
   renderPathBadge();
-  if (canUseDirectFallback()) statusText.textContent = t('status.masterLostDirect');
+  if (hasDirectFallbackPath()) showDirectFallback();
   else showConnectionFailure();
 }
 
@@ -1384,18 +1393,17 @@ function mountTransportControls() {
   // Stop is the most expensive mistake this interface allows: it halts the band
   // mid-song, and it sits a thumb's width from Play on a fixed bottom bar. It
   // gets the same 500 ms gate as its four neighbours.
-  transportHoldControllers.push(
-    SetlistTransportRuntime.mountHoldButton({
-      ...shared,
-      button: btnStop,
-      canNavigate: canUseStop,
-      resolveTarget: () => (canUseStop() ? { control: 'stop' } : null),
-      onComplete: () => {
-        cancelCountIn();
-        sendControl('stop');
-      },
-    }),
-  );
+  stopHoldController = SetlistTransportRuntime.mountHoldButton({
+    ...shared,
+    button: btnStop,
+    canNavigate: canUseStop,
+    resolveTarget: () => (canUseStop() ? { control: 'stop' } : null),
+    onComplete: () => {
+      cancelCountIn();
+      sendControl('stop');
+    },
+  });
+  transportHoldControllers.push(stopHoldController);
   btnPlay.addEventListener('click', requestPlay);
   updateTransportAvailability();
 }
@@ -1437,6 +1445,7 @@ function connect() {
     // without opening DevTools.
     console.error('[WS] error:', event);
     statusDot.className = 'status-dot error';
+    if (hasDirectFallbackPath()) return;
     statusText.textContent = t('status.wsError');
     appendLog(t('feedback.wsHandshake'), 'error');
   };
@@ -1449,7 +1458,10 @@ function connect() {
     resetPeerViewOnMasterLoss();
     isController = false;
     isSynchronized = false;
-    transportHoldControllers.forEach((controller) => controller.reset());
+    const keepStopHold = hasDirectFallbackPath();
+    transportHoldControllers.forEach((controller) => {
+      if (!(keepStopHold && controller === stopHoldController)) controller.reset();
+    });
     setlistTargetHoldController?.reset();
     jumpConfirmation.clear();
     quantizationConfirmation.reset();
@@ -1632,7 +1644,7 @@ function connect() {
           peerHealthUi?.observePeerCommandStatus(payload);
         }
       } else if (payload.type === 'direct_targets') {
-        if (isController) peerDirect?.setTargets(payload.targets);
+        if (isController) peerDirect?.setTargets(payload.targets, payload.followingCount);
       } else if (payload.type === 'command_ack') {
         peerDirect?.forwardAck(payload);
       } else if (payload.type === 'error') {
@@ -2427,6 +2439,7 @@ function jumpTo(songIndex, sectionIndex, options) {
         songIndex,
         sectionIndex,
         ...(options?.immediate ? { immediate: true } : {}),
+        ...trackedCommandId('jump'),
       }),
     );
   }
@@ -2441,7 +2454,17 @@ function sendControl(controlType) {
     if (canUseDirectFallback()) peerDirect.sendFallback(controlType);
     return;
   }
-  ws.send(JSON.stringify({ type: controlType }));
+  ws.send(JSON.stringify({ type: controlType, ...trackedCommandId(controlType) }));
+}
+
+const DIRECT_PATH_CONTROLS = new Set(['play', 'stop', 'jump']);
+
+/** A command id for the commands the phone may repeat straight to the slaves. */
+function trackedCommandId(type) {
+  if (!peerDirect || !DIRECT_PATH_CONTROLS.has(type)) return {};
+  const commandId = peerDirect.newCommandId();
+  peerDirect.noteSent(commandId);
+  return { commandId };
 }
 
 function exportCsv() {
@@ -3166,8 +3189,11 @@ i18n.subscribe(() => {
   updateFoldAllButton();
   renderActiveLyric();
   if (isLyricsSyncing) updateLyricsSyncUI();
+  renderPathBadge();
   if (document.getElementById('networkErrorOverlay').classList.contains('visible')) {
     showConnectionFailure();
+  } else if (hasDirectFallbackPath()) {
+    statusText.textContent = t('status.masterLostDirect');
   } else if (ws?.readyState === WebSocket.OPEN) {
     statusText.textContent = t(isController ? 'status.connected' : 'status.readOnly');
   }

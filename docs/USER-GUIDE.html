@@ -735,19 +735,19 @@ Song B [bpm 96]</code></pre>
       it to each slave with the same id. A slave that hears a command twice runs it once. With one
       master and two or three slaves, the phone opens one direct connection per slave.
     </p>
-    <p>The badge under the transport says how many paths the phone has:</p>
+    <p>The badge above the transport says how many paths the phone has:</p>
     <ul>
       <li><strong>Dual path</strong>: the master and every following slave answer the phone.</li>
       <li>
         <strong>Single path only</strong>: the master or at least one slave does not answer the
+        phone straight. Commands still go through the master; nothing breaks.
       </li>
     </ul>
-    <p>phone straight. Commands still go through the master; nothing breaks.</p>
     <p>
       If the master drops in the middle of a show, the phone keeps <strong>Stop</strong> and
-      <strong>Play</strong> for the slaves it still reaches, and the status line says _Main computer
-      lost — Play and Stop go straight to the slaves_. Jumps need the master, because only the
-      master knows where a song lands on each slave.
+      <strong>Play</strong> for the slaves it still reaches, and the status line says &quot;Main
+      computer lost — Play and Stop go straight to the slaves&quot;. Jumps need the master, because
+      only the master knows where a song lands on each slave.
     </p>
     <p>
       The direct path needs two things on each slave: a pairing made with RC Setlist 1.3.0 or later

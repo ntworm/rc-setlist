@@ -481,7 +481,7 @@ function handleClientHandshake(
 
 /** Hands a controller the paired slaves it may reach straight. */
 function sendDirectTargets(ws: AugmentedWebSocket): void {
-  ws.send(JSON.stringify({ type: 'direct_targets', targets: currentDirectTargets() }));
+  ws.send(JSON.stringify({ type: 'direct_targets', ...currentDirectTargets() }));
 }
 
 const DIRECT_PATH_TYPES = new Set(['play', 'stop', 'jump', 'set_panic']);

@@ -129,57 +129,41 @@
     <ul>
       <li>
         <strong>O segundo caminho do celular.</strong> Um celular controlador no master abre uma
+        conexão direta com cada slave pareado, ao lado do repasse do master. Cada play, stop, salto
+        ou pânico que o celular manda vai ao master, que repassa aos slaves como antes; o master
+        então entrega ao celular o mesmo comando, e o celular o repete a cada slave com o mesmo id.
+        Um slave que ouve o comando pelos dois caminhos o executa uma vez.
       </li>
-    </ul>
-    <p>
-      conexão direta com cada slave pareado, ao lado do repasse do master. Cada play, stop, salto ou
-      pânico que o celular manda vai ao master, que repassa aos slaves como antes; o master então
-      entrega ao celular o mesmo comando, e o celular o repete a cada slave com o mesmo id. Um slave
-      que ouve o comando pelos dois caminhos o executa uma vez.
-    </p>
-    <ul>
       <li>
-        <strong>Dois caminhos / Um caminho só.</strong> Um selo embaixo do transporte diz se o
+        <strong>Dois caminhos / Um caminho só.</strong> Um selo acima do transporte diz se o master
+        e cada slave respondem direto ao celular. <strong>Um caminho só</strong> quer dizer que os
+        comandos seguem pelo master; nada quebra.
       </li>
-    </ul>
-    <p>
-      master e cada slave respondem direto ao celular. <strong>Um caminho só</strong> quer dizer que
-      os comandos seguem pelo master; nada quebra.
-    </p>
-    <ul>
       <li>
         <strong>Stop e Play sem o master.</strong> Se o master cair no meio do show, o Controle de
+        palco mantém <strong>Stop</strong> e <strong>Play</strong> para os slaves que o celular
+        ainda alcança, sem a tela de conexão perdida, e diz &quot;Computador principal caiu — Play e
+        Stop vão direto aos slaves&quot;. Saltos esperam o master, porque só o master sabe onde uma
+        música cai em cada slave. Um slave que não confirma um Stop direto em
+        <code>1,5 s</code> mostra <code>SLAVE AINDA NÃO PAROU</code>.
+      </li>
+      <li>
+        <strong>Confirmações diretas.</strong> A confirmação direta de um slave mostra
+        <strong>Executou</strong> no tique daquele computador e limpa um alerta posterior do master
+        para o mesmo comando.
       </li>
     </ul>
-    <p>
-      palco mantém <strong>Stop</strong> e <strong>Play</strong> para os slaves que o celular ainda
-      alcança, sem a tela de conexão perdida, e diz _Computador principal caiu — Play e Stop vão
-      direto aos slaves_. Saltos esperam o master, porque só o master sabe onde uma música cai em
-      cada slave. Um slave que não confirma um Stop direto em <code>1,5 s</code> mostra
-      <code>SLAVE AINDA NÃO PAROU</code>.
-    </p>
-    <ul>
-      <li><strong>Confirmações diretas.</strong> A confirmação direta de um slave mostra</li>
-    </ul>
-    <p>
-      <strong>Executou</strong> no tique daquele computador e limpa um alerta posterior do master
-      para o mesmo comando.
-    </p>
     <h2 id="o-que-o-caminho-direto-precisa">O que o caminho direto precisa</h2>
     <ul>
-      <li>Um pareamento feito com o RC Setlist 1.3.0 ou mais novo. Um slave pareado</li>
-    </ul>
-    <p>
-      com uma versão anterior fica só no caminho do master: desfaça o pareamento e pareie de novo.
-    </p>
-    <ul>
-      <li>O certificado do slave no celular. Cada computador tem o seu certificado:</li>
-    </ul>
-    <p>
-      leia com o celular o QR do cartão <strong>Certificado</strong> do painel do Live de cada
-      slave, como fez com o master.
-    </p>
-    <ul>
+      <li>
+        Um pareamento feito com o RC Setlist 1.3.0 ou mais novo. Um slave pareado com uma versão
+        anterior fica só no caminho do master: desfaça o pareamento e pareie de novo.
+      </li>
+      <li>
+        O certificado do slave no celular. Cada computador tem o seu certificado: leia com o celular
+        o QR do cartão <strong>Certificado</strong> do painel do Live de cada slave, como fez com o
+        master.
+      </li>
       <li>O celular e os slaves na mesma rede local.</li>
     </ul>
     <p>

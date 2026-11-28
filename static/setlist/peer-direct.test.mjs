@@ -70,11 +70,12 @@ function setup() {
   const timers = makeTimers();
   const statuses = [];
   let changes = 0;
+  const clock = { t: 1000 };
   const direct = mod.createPeerDirect({
     WebSocketImpl: FakeSocket,
     protocol: 'https:',
     clientId: 'phone1',
-    now: () => 1000,
+    now: () => clock.t,
     setTimer: timers.setTimer,
     clearTimer: timers.clearTimer,
     onStatusChange: () => {
@@ -82,7 +83,7 @@ function setup() {
     },
     onCommandStatus: (p) => statuses.push(p),
   });
-  return { mod, direct, timers, statuses, changes: () => changes };
+  return { mod, direct, timers, statuses, clock, changes: () => changes };
 }
 
 function syncAll() {
@@ -247,4 +248,147 @@ test('a dropped slave reconnects with backoff and leaves the dual path', () => {
   timers.fireAll();
   assert.equal(FakeSocket.all.length, 3);
   assert.equal(FakeSocket.all[2].url, 'wss://10.0.0.3:4444/ws?token=tok-b');
+});
+
+test('a following slave without a direct target keeps the badge on Single path only', () => {
+  const { direct } = setup();
+  direct.setTargets([TARGETS[0]], 2);
+  syncAll();
+  assert.equal(direct.pathSummary(true), 'single');
+  direct.setTargets([], 1);
+  assert.equal(direct.pathSummary(true), 'single', 'only a pre-1.3.0 slave: still one path');
+  direct.setTargets([], 0);
+  assert.equal(direct.pathSummary(true), 'none');
+});
+
+test('a master-down Stop waits for a slave whose socket is down, and alarms if it stays down', () => {
+  const { direct, statuses, timers } = setup();
+  direct.setTargets(TARGETS);
+  const [a, b] = FakeSocket.all;
+  a.open();
+  a.receive({ type: 'handshake_ack', stateVersion: 1 });
+  timers.pending.clear();
+  const sent = direct.sendFallback('stop');
+  assert.equal(sent.reached, 1);
+  assert.equal(sent.watched, 2);
+  assert.equal(b.sent.length, 0);
+  b.open();
+  b.receive({ type: 'handshake_ack', stateVersion: 1 });
+  const flushed = b.sent.find((m) => m.type === 'stop');
+  assert.equal(flushed?.commandId, sent.commandId, 'the queued Stop goes out on reconnect');
+  a.receive({ type: 'direct_ack', commandId: sent.commandId, result: 'confirmed' });
+  timers.fireAll();
+  const final = statuses.filter((p) => p.commandId === sent.commandId && p.status !== 'pending');
+  assert.deepEqual(
+    final.map((p) => [p.peerKey, p.status]),
+    [
+      [TARGETS[0].key, 'confirmed'],
+      [TARGETS[1].key, 'stop_unacked'],
+    ],
+  );
+});
+
+test('a fallback Stop the slave fails alarms; an Independent refusal does not', () => {
+  const { direct, statuses } = setup();
+  direct.setTargets(TARGETS);
+  syncAll();
+  const sent = direct.sendFallback('stop');
+  FakeSocket.all[0].receive({
+    type: 'direct_ack',
+    commandId: sent.commandId,
+    result: 'failed',
+    reason: 'osc_unavailable',
+  });
+  FakeSocket.all[1].receive({
+    type: 'direct_ack',
+    commandId: sent.commandId,
+    result: 'failed',
+    reason: 'independent',
+  });
+  const final = statuses.filter((p) => p.status !== 'pending');
+  assert.deepEqual(
+    final.map((p) => [p.peerKey, p.status]),
+    [[TARGETS[0].key, 'stop_unacked']],
+  );
+});
+
+test('removing a target cancels its pending fallback alarm', () => {
+  const { direct, statuses, timers } = setup();
+  direct.setTargets(TARGETS);
+  syncAll();
+  direct.sendFallback('stop');
+  direct.setTargets([TARGETS[0]]);
+  timers.fireAll();
+  const alarms = statuses.filter((p) => p.status === 'stop_unacked');
+  assert.deepEqual(
+    alarms.map((p) => p.peerKey),
+    [TARGETS[0].key],
+  );
+});
+
+test('a silent slave is dropped by the liveness ticker; a ping goes to each synced slave', () => {
+  const { direct, timers, clock } = setup();
+  direct.setTargets(TARGETS);
+  syncAll();
+  const [ticker] = [...timers.pending.entries()].find(([, t]) => t.ms === 2000);
+  clock.t += 2000;
+  FakeSocket.all[0].receive({ type: 'rtt_pong', t0: 1 });
+  timers.pending.get(ticker).fn();
+  assert.equal(FakeSocket.all[0].sent.at(-1).type, 'rtt_ping');
+  clock.t += 6000;
+  FakeSocket.all[0].receive({ type: 'rtt_pong', t0: 2 });
+  const next = [...timers.pending.entries()].find(([id, t]) => t.ms === 2000 && id !== ticker);
+  next[1].fn();
+  assert.equal(FakeSocket.all[1].closed, true, 'slave that stopped answering is closed');
+  assert.equal(FakeSocket.all[0].closed, false);
+  assert.equal(direct.pathSummary(true), 'single');
+});
+
+test('a socket that never finishes its handshake is dropped after 5 s', () => {
+  const { direct, timers, clock } = setup();
+  direct.setTargets([TARGETS[0]]);
+  FakeSocket.all[0].open();
+  const [, ticker] = [...timers.pending.entries()].find(([, t]) => t.ms === 2000);
+  clock.t += 5001;
+  ticker.fn();
+  assert.equal(FakeSocket.all[0].closed, true);
+});
+
+test('an ack that came back late is forwarded with the time left, or not at all', () => {
+  const { direct, clock } = setup();
+  direct.setTargets(TARGETS);
+  syncAll();
+  const id = direct.newCommandId();
+  direct.noteSent(id);
+  clock.t += 300;
+  direct.forwardAck({
+    commandId: id,
+    transportSeq: 2,
+    deadlineMs: 900,
+    wireCommand: { type: 'play' },
+  });
+  assert.equal(FakeSocket.all[0].sent.at(-1).ttlMs, 600);
+  const late = direct.newCommandId();
+  direct.noteSent(late);
+  clock.t += 1000;
+  const reached = direct.forwardAck({
+    commandId: late,
+    transportSeq: 3,
+    deadlineMs: 900,
+    wireCommand: { type: 'play' },
+  });
+  assert.equal(reached, 0, 'an expired play is never repeated to the slaves');
+  const stopId = direct.newCommandId();
+  direct.noteSent(stopId);
+  clock.t += 5000;
+  assert.equal(
+    direct.forwardAck({
+      commandId: stopId,
+      transportSeq: 4,
+      deadlineMs: null,
+      wireCommand: { type: 'stop' },
+    }),
+    2,
+    'a stop has no deadline and always goes',
+  );
 });

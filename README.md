@@ -141,7 +141,7 @@ Full details in the [1.4.0 release notes](docs/RELEASE-NOTES-1.4.0.md).
 - **The phone's second path.** A controller phone on the master also talks
   straight to every paired slave. Each command goes through the master and
   straight to each slave with the same id, and each slave runs it once.
-- **Dual path / Single path only.** A badge under the transport says whether
+- **Dual path / Single path only.** A badge above the transport says whether
   the master and every slave answer the phone.
 - **Stop without the master.** If the master drops, the phone keeps Stop and
   Play for the slaves it still reaches.

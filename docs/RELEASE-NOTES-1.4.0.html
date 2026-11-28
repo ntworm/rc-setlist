@@ -126,55 +126,41 @@
     <ul>
       <li>
         <strong>The phone&#39;s second path.</strong> A controller phone on the master opens one
+        connection straight to each paired slave, next to the master relay. Each play, stop, jump or
+        panic the phone sends goes to the master, which relays it to the slaves as before; the
+        master then hands the phone the same command, and the phone repeats it to each slave with
+        the same id. A slave that hears a command over both paths runs it once.
       </li>
-    </ul>
-    <p>
-      connection straight to each paired slave, next to the master relay. Each play, stop, jump or
-      panic the phone sends goes to the master, which relays it to the slaves as before; the master
-      then hands the phone the same command, and the phone repeats it to each slave with the same
-      id. A slave that hears a command over both paths runs it once.
-    </p>
-    <ul>
       <li>
-        <strong>Dual path / Single path only.</strong> A badge under the transport says whether
+        <strong>Dual path / Single path only.</strong> A badge above the transport says whether the
+        master and every slave answer the phone straight. <strong>Single path only</strong> means
+        commands still go through the master; nothing breaks.
       </li>
-    </ul>
-    <p>
-      the master and every slave answer the phone straight. <strong>Single path only</strong> means
-      commands still go through the master; nothing breaks.
-    </p>
-    <ul>
       <li>
         <strong>Stop and Play without the master.</strong> If the master drops in the middle of a
+        show, Stage Control keeps <strong>Stop</strong> and <strong>Play</strong> for the slaves the
+        phone still reaches, without the connection overlay, and says &quot;Main computer lost —
+        Play and Stop go straight to the slaves&quot;. Jumps wait for the master, because only the
+        master knows where a song lands on each slave. A slave that does not confirm a direct Stop
+        within <code>1.5 s</code> shows <code>SLAVE STILL NOT STOPPED</code>.
       </li>
-    </ul>
-    <p>
-      show, Stage Control keeps <strong>Stop</strong> and <strong>Play</strong> for the slaves the
-      phone still reaches, without the connection overlay, and says _Main computer lost — Play and
-      Stop go straight to the slaves_. Jumps wait for the master, because only the master knows
-      where a song lands on each slave. A slave that does not confirm a direct Stop within
-      <code>1.5 s</code> shows <code>SLAVE STILL NOT STOPPED</code>.
-    </p>
-    <ul>
       <li>
         <strong>Direct confirmations.</strong> A slave&#39;s direct confirmation shows
-        <strong>Executed</strong> on
+        <strong>Executed</strong> on that computer&#39;s tick and clears a later master alert for
+        the same command.
       </li>
     </ul>
-    <p>that computer&#39;s tick and clears a later master alert for the same command.</p>
     <h2 id="what-the-direct-path-needs">What the direct path needs</h2>
     <ul>
-      <li>A pairing made with RC Setlist 1.3.0 or later. A slave paired with an older</li>
-    </ul>
-    <p>version stays on the master path alone: unpair it and pair it again.</p>
-    <ul>
-      <li>The slave&#39;s certificate on the phone. Each computer has its own certificate:</li>
-    </ul>
-    <p>
-      scan the QR on the <strong>Certificate</strong> card of each slave&#39;s Live panel with the
-      phone, as you did for the master.
-    </p>
-    <ul>
+      <li>
+        A pairing made with RC Setlist 1.3.0 or later. A slave paired with an older version stays on
+        the master path alone: unpair it and pair it again.
+      </li>
+      <li>
+        The slave&#39;s certificate on the phone. Each computer has its own certificate: scan the QR
+        on the <strong>Certificate</strong> card of each slave&#39;s Live panel with the phone, as
+        you did for the master.
+      </li>
       <li>The phone and the slaves on the same local network.</li>
     </ul>
     <p>

@@ -142,7 +142,7 @@ Detalhes em [notas da versão 1.4.0](docs/pt-BR/NOTAS-DA-VERSAO-1.4.0.md).
 - **O segundo caminho do celular.** Um celular controlador no master também
   fala direto com cada slave pareado. Cada comando vai pelo master e direto a
   cada slave com o mesmo id, e cada slave o executa uma vez.
-- **Dois caminhos / Um caminho só.** Um selo embaixo do transporte diz se o
+- **Dois caminhos / Um caminho só.** Um selo acima do transporte diz se o
   master e cada slave respondem ao celular.
 - **Stop sem o master.** Se o master cair, o celular mantém Stop e Play para os
   slaves que ainda alcança.

@@ -40,7 +40,7 @@ import {
 import {
   buildDirectTargets,
   publishDirectTargets,
-  type DirectTarget,
+  type DirectTargetsFrame,
 } from './peer-direct-targets.js';
 import {
   closePeerSocket,
@@ -454,7 +454,7 @@ export function startPeerLink(config: PeerConfig | null): void {
 }
 
 /** The paired slaves a controller phone may reach straight. */
-export function currentDirectTargets(): DirectTarget[] {
+export function currentDirectTargets(): DirectTargetsFrame {
   return buildDirectTargets(links.values());
 }
 
