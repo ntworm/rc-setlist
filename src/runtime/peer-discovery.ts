@@ -4,8 +4,9 @@
 //
 // The computers of the network, found without an address to type.
 //
-// The second computer says hello: while it holds a pairing code, or while it
-// waits in Slave mode for a master to claim it, it sends a datagram every
+// The second computer says hello: while it waits in Slave mode for a master
+// to claim it (or holds a pairing code, which the panel no longer hands out
+// but the protocol still honours), it sends a datagram every
 // second and a half, and the main computer listens for it. The datagram
 // carries the name, the port and the addresses of the computer, and whether
 // it may be claimed with a click, and nothing else: the code that opens the

@@ -114,6 +114,16 @@ test('an address of Ready to pair fills the field that Make slave sends', async 
   expect(await sentActions(page)).toEqual(['peer-claim:192.168.1.78']);
 });
 
+test('an address of Ready to pair on another port fills the port too', async ({ page }) => {
+  const discovered = [{ host: '192.168.1.79', name: 'Booth', port: 4450 }];
+  await openCard(page, { ...PEER, discovered });
+  await page.locator('#btnPeerToggle').click();
+  await page.locator('#peerFoundList button', { hasText: 'Booth' }).click();
+  await expect(page.locator('#peerHostInput')).toHaveValue('192.168.1.79:4450');
+  await page.locator('#btnPeerMakeSlave').click();
+  expect(await sentActions(page)).toEqual(['peer-claim:192.168.1.79:4450']);
+});
+
 test('a computer in Slave mode has no address row, and nobody has a code', async ({ page }) => {
   await openCard(page, { ...PEER, ownRole: 'slave' });
   await page.locator('#btnPeerToggle').click();

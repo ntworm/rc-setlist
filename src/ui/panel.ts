@@ -126,8 +126,7 @@ export async function showPanelDialog(context: ModalContext): Promise<void> {
     if (!raw) return; // The window closed without an answer: the panel is done.
     const envelope = decodePanelEnvelope(raw);
     if (!envelope) {
-      // An answer that cannot be read is discarded. Nothing of it reaches the log: it may carry a code, and a code is not a log line.
-      log.info('panel', 'panel answer discarded', { reason: 'not-an-envelope' });
+      session.notice = discardPanelAnswer();
       continue;
     }
     applyEnvelopeToSession(session, envelope);
@@ -158,14 +157,47 @@ export async function showPanelDialog(context: ModalContext): Promise<void> {
       } else if (isSetlistAction(envelope.action)) {
         session.notice = await runSetlistAction(envelope);
       } else if (envelope.action.startsWith('peer-')) {
-        const outcome = await runPeerAction(envelope.action, getUiLocale());
-        if (!outcome.ok && outcome.message) await showInfoDialog(context, outcome.message);
+        session.notice = await runPanelPeerAction(context, envelope.action);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       await reportPanelFailure(context, envelope, msg);
     }
   }
+}
+
+/** The notice shown when the extension did not understand what the panel sent. */
+const NOT_UNDERSTOOD: PanelSession['notice'] = {
+  tone: 'error',
+  key: 'notice.notUnderstood',
+  params: {},
+};
+
+/**
+ * Discards an answer that cannot be read, and says so on the panel.
+ *
+ * Nothing of the answer reaches the log or the notice: it may carry an
+ * address or a code, and neither is a log line.
+ */
+function discardPanelAnswer(): PanelSession['notice'] {
+  log.info('panel', 'panel answer discarded', { reason: 'not-an-envelope' });
+  return NOT_UNDERSTOOD;
+}
+
+/**
+ * Runs a peer action. A refusal with a sentence of its own is shown in a
+ * dialog; a refusal without one is an action the extension did not
+ * understand, and the panel says so when it opens again.
+ */
+async function runPanelPeerAction(
+  context: ModalContext,
+  action: string,
+): Promise<PanelSession['notice']> {
+  const outcome = await runPeerAction(action, getUiLocale());
+  if (outcome.ok) return null;
+  if (!outcome.message) return NOT_UNDERSTOOD;
+  await showInfoDialog(context, outcome.message);
+  return null;
 }
 
 /**

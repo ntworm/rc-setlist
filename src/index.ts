@@ -23,8 +23,8 @@ export function isServerRunning(): boolean {
  * Reports whether the running server came up over TLS.
  *
  * The pairing route answers over HTTPS only, and the certificate it presents
- * is what pins the second computer, so the panel asks this before it offers
- * to hand out a pairing code.
+ * is what pins the second computer, so the panel asks this before it pairs
+ * a slave.
  */
 export function isServerTls(): boolean {
   return bridgeState.serverRunning && bridgeState.serverUsesTls;

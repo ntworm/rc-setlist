@@ -155,10 +155,6 @@ const NO_PEER: PeerPanelModel = {
   localIp: '127.0.0.1',
   serverRunning: false,
   tlsEnabled: false,
-  codeActive: false,
-  code: null,
-  canGenerateCode: false,
-  codeHint: '',
 };
 
 /** The addresses of the machine, when there are none. */

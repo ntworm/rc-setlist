@@ -329,3 +329,50 @@ test('a master paired as a slave with a code stays paired when Master is chosen 
   assert.deepEqual(await runPeerAction('peer-role:master', 'en'), { ok: true });
   assert.equal(readSlaveRole()?.masterAddress, '192.0.2.1');
 });
+
+test('a typed slave address is read the way the operator meant it', () => {
+  const claimOf = (host, port) => ({ kind: 'claim', host, port });
+  const forms = [
+    ['peer-claim:https://192.0.2.20', claimOf('192.0.2.20', 4444)],
+    ['peer-claim:http://192.0.2.20:4450/', claimOf('192.0.2.20', 4450)],
+    ['peer-claim:192.0.2.20/', claimOf('192.0.2.20', 4444)],
+    ['peer-claim:192.0.2.20:', claimOf('192.0.2.20', 4444)],
+    ['peer-claim:  HTTPS://Studio.Local:4446  ', claimOf('studio.local', 4446)],
+    ['peer-claim:\uff11\uff19\uff12.0.2.20', claimOf('192.0.2.20', 4444)],
+  ];
+  for (const [action, expected] of forms) {
+    assert.deepEqual(parsePeerAction(action), expected, action);
+  }
+});
+
+test('a typed slave address that is refused says so, with the address read', async (t) => {
+  freshStorage(t);
+  const cases = [
+    ['peer-claim:', ''],
+    ['peer-claim:bad host', 'bad host'],
+    ['peer-claim:ftp://192.0.2.20', 'ftp://192.0.2.20'],
+    ['peer-claim:https://192.0.2.20/path', '192.0.2.20/path'],
+    ['peer-claim:192.0.2.20:70000', '192.0.2.20:70000'],
+    ['peer-claim:192.0.2.256', '192.0.2.256'],
+  ];
+  for (const [action, read] of cases) {
+    const english = await runPeerAction(action, 'en');
+    assert.equal(english.ok, false, action);
+    assert.match(english.message, /^That slave address was not accepted\./, action);
+    assert.ok(english.message.includes(`Read: "${read}".`), `${action}: ${english.message}`);
+    const portuguese = await runPeerAction(action, 'pt-BR');
+    assert.match(portuguese.message, /^Esse endereço do slave não foi aceito\./, action);
+    assert.doesNotMatch(english.message + portuguese.message, /code|código/i);
+  }
+  assert.deepEqual(readPeerConfigs(), []);
+});
+
+test('a typed slave address with a scheme and a slash reaches that host and port', async (t) => {
+  freshStorage(t);
+  const port = await startServer(t);
+  // This computer is a master, so the claim reaches the server and is
+  // refused there: the refusal names the host the claim went to.
+  const outcome = await runPeerAction(`peer-claim:https://127.0.0.1:${port}/`, 'en');
+  assert.equal(outcome.ok, false);
+  assert.match(outcome.message, /^Could not pair with 127\.0\.0\.1: .*not waiting in Slave mode/);
+});

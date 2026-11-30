@@ -38,6 +38,18 @@
     if (hint) hint.hidden = !(active === 'slave' && peer.role !== 'slave');
   }
 
+  /** The port every RC Setlist serves on unless told otherwise. */
+  const DEFAULT_PORT = 4444;
+
+  /**
+   * The address of one computer as the field takes it: the port only when it
+   * is not the default one, which the extension adds by itself.
+   */
+  function fieldAddress(one) {
+    const port = Number(one.port);
+    return port && port !== DEFAULT_PORT ? `${one.host}:${port}` : one.host;
+  }
+
   /** The button that fills the address of one computer into the address field. */
   function addressButton(one) {
     const button = document.createElement('button');
@@ -47,7 +59,7 @@
     button.onclick = () => {
       const field = el('peerHostInput');
       if (!field) return;
-      field.value = one.host;
+      field.value = fieldAddress(one);
       field.focus();
     };
     return button;

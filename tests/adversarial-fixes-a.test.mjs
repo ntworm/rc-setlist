@@ -145,16 +145,10 @@ test('the panel says that the second computer has no code', async () => {
   try {
     const english = await runPeerAction('peer-pair:127.0.0.1:123456', 'en', port);
     assert.equal(english.ok, false);
-    assert.match(
-      english.message,
-      /that computer has no active code: press Generate code ON THE SECOND computer/,
-    );
+    assert.match(english.message, /that computer has no active pairing code/);
     const portuguese = await runPeerAction('peer-pair:127.0.0.1:123456', 'pt-BR', port);
     assert.equal(portuguese.ok, false);
-    assert.match(
-      portuguese.message,
-      /aquele computador não tem código ativo: toque Gerar código NO SEGUNDO computador/,
-    );
+    assert.match(portuguese.message, /aquele computador não tem código de pareamento ativo/);
   } finally {
     await closeServer(server);
   }

@@ -323,9 +323,9 @@ const CLAIM_REFUSALS: Readonly<Record<number, string>> = {
 /**
  * The sentence a refusal carries.
  *
- * A 404 to a code is the second computer saying that it has no code alive:
- * the code is made on the second computer, so the operator has to press
- * Generate code over there. A 500 is the second computer saying that it
+ * A 404 to a code is the second computer saying that it has no code alive.
+ * The panel no longer pairs by code; the protocol still answers direct
+ * callers. A 500 is the second computer saying that it
  * could not write the pairing down, so it kept the credential. Every other
  * refusal keeps its own wording.
  */

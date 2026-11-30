@@ -53,7 +53,7 @@
       'O master envia a posição da agulha duas vezes por segundo para o slave corrigir desvios de beats inteiros, começar num Play perdido e parar num Stop perdido.',
     'new.fTitle': 'Prontos para parear',
     'new.fBody':
-      'Um slave com código de pareamento ativo anuncia nome e porta na UDP 4447, e o master o lista para preencher o endereço com um clique.',
+      'Um computador em modo Slave anuncia nome e porta na UDP 4447. O master o pareia com Tornar slave, ou digita o endereço dele em Endereço do slave. Pareie numa rede controlada: um computador esperando em modo Slave pode ser tomado por qualquer RC Setlist da mesma rede.',
     'new.cTitle': 'Trazer do master',
     'new.cBody':
       'Num slave com o Live parado, o cartão Importar traz o repertório ativo do master com ordem, cores, notas e letras.',

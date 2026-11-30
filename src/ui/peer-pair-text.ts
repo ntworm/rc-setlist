@@ -13,9 +13,8 @@ const FAILURE_TEXT: Record<string, Record<UiLocale, string>> = {
     'pt-BR': 'esse endereço é deste computador: digite o IP do segundo computador',
   },
   no_code: {
-    en: 'that computer has no active code: press Generate code ON THE SECOND computer and type that code here',
-    'pt-BR':
-      'aquele computador não tem código ativo: toque Gerar código NO SEGUNDO computador e digite esse código aqui',
+    en: 'that computer has no active pairing code',
+    'pt-BR': 'aquele computador não tem código de pareamento ativo',
   },
   refused: {
     en: 'the computer refused the pairing code',
@@ -130,6 +129,19 @@ export function roleNotStoredText(locale: UiLocale): string {
   const templates: Record<UiLocale, string> = {
     en: 'Could not change the role of this computer: the preference could not be stored.',
     'pt-BR': 'Não foi possível mudar o papel deste computador: a preferência não pôde ser salva.',
+  };
+  return templates[locale];
+}
+
+/**
+ * The sentence shown when the typed address of a slave was not accepted.
+ * It shows the address as it was read, so the operator sees what to fix.
+ */
+export function claimAddressRefusalText(address: string, locale: UiLocale): string {
+  const read = address.slice(0, 64);
+  const templates: Record<UiLocale, string> = {
+    en: `That slave address was not accepted. Type a plain IP or host name, with or without the port (4444 by default). Read: "${read}".`,
+    'pt-BR': `Esse endereço do slave não foi aceito. Digite um IP ou nome de host simples, com ou sem a porta (4444 por padrão). Lido: "${read}".`,
   };
   return templates[locale];
 }

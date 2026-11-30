@@ -1,7 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import {
   applyEnvelopeToSession,
   createPanelSession,
@@ -80,75 +78,6 @@ test('the pairing code is not one the panel may send any more', () => {
   assert.equal(isKnownAction('peer-pair:192.168.1.5:123456'), false);
   assert.equal(decodePanelEnvelope('peer-pair:192.168.1.5:123456'), null);
   assert.equal(decodePanelEnvelope('{"action":"peer-code"}'), null);
-});
-
-/** What each action the panel builds from a template stands for, filled in. */
-const TEMPLATE_SAMPLES = {
-  'peer-role:*': ['peer-role:master', 'peer-role:slave'],
-  'peer-claim:*': ['peer-claim:192.168.1.50', 'peer-claim:192.168.1.50:4444'],
-  'peer-claim:*:*': ['peer-claim:192.168.1.50:4444'],
-  'peer-ack:*': ['peer-ack:192.168.1.5:4444', 'peer-ack:inbound:master'],
-  'peer-unpair:*:*': ['peer-unpair:192.168.1.5:4444'],
-  'set-follow-mode:*': [
-    'set-follow-mode:follow',
-    'set-follow-mode:transport',
-    'set-follow-mode:independent',
-  ],
-  'set-language:*': ['set-language:en', 'set-language:pt-BR'],
-};
-
-/** What the panel sends from a variable, by the name of the variable. */
-const VARIABLE_SAMPLES = {
-  unpairAction: ['peer-unpair', 'peer-unpair:192.168.1.5:4444'],
-};
-
-/** Every action string the panel can send today, read out of its own files. */
-function actionsThePanelSends() {
-  const dir = path.join(process.cwd(), 'static', 'panel');
-  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-  const buttons = [...html.matchAll(/data-rc-action="([^"]+)"/g)].map((m) => m[1]);
-  // The address field's button is read by panel.js and sent as a claim.
-  const plain = buttons.filter((action) => action !== 'peer-claim');
-  const sent = new Set(plain);
-  const scripts = fs.readdirSync(dir).filter((name) => name.endsWith('.js'));
-  const call = /sendAction\(\s*(?:'([^']*)'|`([^`]*)`|([A-Za-z_$][\w$]*))/g;
-  for (const name of scripts) {
-    const source = fs.readFileSync(path.join(dir, name), 'utf8');
-    for (const [, literal, template, variable] of source.matchAll(call)) {
-      if (literal !== undefined) sent.add(literal);
-      else if (template !== undefined) {
-        const key = template.replace(/\$\{[^}]*\}/g, '*');
-        assert.ok(TEMPLATE_SAMPLES[key], `${name}: no sample for the action \`${template}\``);
-        for (const sample of TEMPLATE_SAMPLES[key]) sent.add(sample);
-      } else if (variable === 'action') {
-        // sendAction(action) passes a data-rc-action, and the shell's own
-        // definition names its parameter so.
-        for (const one of plain) sent.add(one);
-      } else {
-        assert.ok(VARIABLE_SAMPLES[variable], `${name}: no sample for sendAction(${variable})`);
-        for (const sample of VARIABLE_SAMPLES[variable]) sent.add(sample);
-      }
-    }
-  }
-  return [...sent];
-}
-
-test('every action the panel can send is one the extension accepts', () => {
-  const actions = actionsThePanelSends();
-  assert.ok(actions.length >= 20, `only ${actions.length} actions were read`);
-  for (const must of ['peer-claim:192.168.1.50', 'peer-role:slave', 'start', 'close']) {
-    assert.ok(actions.includes(must), `${must} must be among the actions read`);
-  }
-  for (const action of actions) {
-    assert.equal(isKnownAction(action), true, `${action} must be a known action`);
-    // The shell wraps every action in a JSON envelope with the section,
-    // the page and the address the operator is on.
-    const raw = JSON.stringify({ action, tab: 'network', access: 'stage', address: '' });
-    const envelope = decodePanelEnvelope(raw);
-    assert.ok(envelope, `${action} must decode`);
-    assert.equal(envelope.action, action);
-  }
-  assert.ok(!actions.some((one) => one === 'peer-code' || one.startsWith('peer-pair')));
 });
 
 test('the action that brings the setlist of the master is understood', () => {

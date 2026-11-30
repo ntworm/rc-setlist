@@ -55,9 +55,33 @@ export function parsePeerRoleAction(action: string): PeerRoleAction | null {
     return { kind: 'role', role: action.slice(ROLE_PREFIX.length) as OwnPeerRole };
   }
   if (!action.startsWith(CLAIM_PREFIX)) return null;
-  const rest = action.slice(CLAIM_PREFIX.length);
+  const rest = readClaimAddress(action);
   const read = readHostPortInput(rest.includes(':') ? rest : `${rest}:${DEFAULT_PEER_PORT}`);
   return read ? { kind: 'claim', host: read.host, port: read.port } : null;
+}
+
+/**
+ * The address of a claim as the operator meant it: a link with its scheme,
+ * a trailing slash, a colon with no port after it, spaces around it or
+ * digits from another keyboard layout all name the same computer.
+ */
+export function readClaimAddress(action: string): string {
+  return action
+    .slice(CLAIM_PREFIX.length)
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '')
+    .replace(/:$/, '')
+    .trim();
+}
+
+/**
+ * Whether an action is a claim, whatever its address.
+ */
+export function isClaimAction(action: string): boolean {
+  return action.startsWith(CLAIM_PREFIX);
 }
 
 /**

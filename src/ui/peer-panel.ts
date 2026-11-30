@@ -42,9 +42,11 @@ import {
 } from './peer-panel-health.js';
 import { panelFollowMode } from './peer-follow-mode-panel.js';
 import { isValidPeerHost, readHostPortInput } from './peer-host-input.js';
-import { pairFailureText } from './peer-pair-text.js';
+import { claimAddressRefusalText, pairFailureText } from './peer-pair-text.js';
 import {
+  isClaimAction,
   parsePeerRoleAction,
+  readClaimAddress,
   refuseWhileSlave,
   runPeerRoleAction,
   sanitizePeerRoleAction,
@@ -132,15 +134,6 @@ export interface PeerPanelModel {
   ownRole?: OwnPeerRole;
   /** Active command execution alerts keyed by peer key. */
   alerts?: Record<string, PeerPanelAlertDisplay>;
-  /**
-   * The pairing code fields of the removed code UI. The model no longer
-   * fills them and the panel no longer reads them; only the empty model of
-   * panel-model.ts still names them.
-   */
-  codeActive?: boolean;
-  code?: string | null;
-  canGenerateCode?: boolean;
-  codeHint?: string;
 }
 
 /**
@@ -313,12 +306,14 @@ export async function runPeerAction(
   port: number = DEFAULT_PEER_PORT,
 ): Promise<PeerActionResult> {
   const parsed = parsePeerAction(action);
-  if (!parsed) {
-    return action.startsWith(PAIR_PREFIX)
-      ? { ok: false, message: invalidInputText(action, locale) }
-      : { ok: false };
+  if (parsed) return await executePeerAction(parsed, locale, port);
+  if (action.startsWith(PAIR_PREFIX)) {
+    return { ok: false, message: invalidInputText(action, locale) };
   }
-  return await executePeerAction(parsed, locale, port);
+  if (isClaimAction(action)) {
+    return { ok: false, message: claimAddressRefusalText(readClaimAddress(action), locale) };
+  }
+  return { ok: false };
 }
 
 function servingPort(): number {
