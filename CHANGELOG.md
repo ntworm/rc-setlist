@@ -20,8 +20,9 @@ All notable public changes to Ableton RC Setlist are recorded here.
   match but the slave shows another song order (and is not in Independent),
   the slave row says _Different setlist from the master_ and offers **Bring
   from master** right there; the master row says _The slave has another
-  setlist_. The link stays OK: the slave still follows the transport. A 1.4.0
-  peer never reports it.
+  setlist_. **Bring from master** on the row also makes the setlist it brings
+  the active one, so the warning goes away. The link stays OK: the slave still
+  follows the transport. A 1.4.0 peer never reports it.
 
 ### Fixed
 
@@ -29,6 +30,8 @@ All notable public changes to Ableton RC Setlist are recorded here.
   list longer than 128 characters, which a set of about ten songs already
   passes, so every heartbeat of a real set was dropped and the link reported
   the second computer as not answering. The limit is now 32 768 characters.
+  A computer still on 1.4.0 keeps the old limit, so pair two computers on the
+  same version.
 
 ## [1.4.0] - 2026-11-28
 

@@ -55,6 +55,15 @@ test('the action that brings the setlist of the master is understood', () => {
   assert.equal(json.action, 'pull-master-setlist');
 });
 
+test('the row action that brings and shows the setlist of the master is understood', () => {
+  assert.equal(isKnownAction('pull-master-setlist-active'), true);
+  assert.equal(isSetlistAction('pull-master-setlist-active'), true);
+  assert.equal(
+    decodePanelEnvelope('pull-master-setlist-active')?.action,
+    'pull-master-setlist-active',
+  );
+});
+
 test('an answer that is not an envelope is discarded', () => {
   assert.equal(decodePanelEnvelope(''), null);
   assert.equal(decodePanelEnvelope('   '), null);

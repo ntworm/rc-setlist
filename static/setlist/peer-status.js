@@ -75,7 +75,8 @@
         tier: 'ok',
         stateKey: 'peer.state.ok',
         textKey: 'peer.connected',
-        reasonKey: 'peer.reason.ok',
+        // A slave with another setlist is still connected; it is told so.
+        reasonKey: reasonKeyFor(status.reason, status.role) || 'peer.reason.ok',
         badgeKey: '',
         canAcknowledge: false,
       };

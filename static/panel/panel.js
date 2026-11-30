@@ -308,12 +308,12 @@
 
   /**
    * Repaints what the live page follows: the computers behind the link and
-   * the OSC side. Nothing the operator types or holds focus on is touched;
-   * the list waits while one of its buttons holds the focus.
+   * the OSC side. Nothing the operator types is touched. The rows are
+   * always repainted: a row button closes the panel when pressed, so a
+   * focused one has nothing to lose, and a stale row would be a lie.
    */
   function repaintLive() {
-    const list = el('peerList');
-    if (!(list && list.contains(document.activeElement))) renderPeers();
+    renderPeers();
     renderOscStatus();
   }
 

@@ -436,3 +436,13 @@ test('setlist_differs on a master row never shows the text written for the slave
     assert.equal(view.reasonKey, '');
   }
 });
+
+test('an ok link whose slave has another setlist says so on the slave only', () => {
+  const ok = (role) =>
+    peerStatus.peerStatusView({ ...HEALTHY, health: 'ok', reason: 'setlist_differs', role });
+  const slave = ok('inbound');
+  assert.equal(slave.tier, 'ok');
+  assert.equal(slave.className, 'connected');
+  assert.equal(slave.reasonKey, 'peer.reason.setlist_differs');
+  assert.equal(ok('outbound').reasonKey, 'peer.reason.ok');
+});

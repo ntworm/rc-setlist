@@ -222,6 +222,11 @@ const IPC_HANDLERS = {
     }
     replyAck(msg);
   },
+  async run_setlist_action(msg) {
+    const { runSetlistAction } = await import('../../src/ui/panel-setlists.ts');
+    const notice = await runSetlistAction({ action: msg.action });
+    process.send?.({ type: 'setlist_action', requestId: msg.requestId, notice });
+  },
   async flush_events(msg) {
     await bridgeState.eventLogger?.flush();
     replyAck(msg);

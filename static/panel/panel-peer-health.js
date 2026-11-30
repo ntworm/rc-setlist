@@ -215,7 +215,7 @@
     pull.type = 'button';
     pull.textContent = translate('package.pullMaster');
     pull.addEventListener('click', () => {
-      shell.sendAction('pull-master-setlist');
+      shell.sendAction('pull-master-setlist-active');
     });
     return pull;
   }

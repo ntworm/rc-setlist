@@ -128,7 +128,11 @@ export async function startPanelLive(
   const page = { port: 0, nonce, html: injectLiveGlobal(html, statusPath), readStatus };
   const sockets = new Set<Socket>();
   const server = http.createServer((req, res) => {
-    void answer(req, res, page);
+    // Nothing may escape into the host of the extensions, not even a reply
+    // to a socket that closed first.
+    answer(req, res, page).catch(() => {
+      if (!res.headersSent) res.destroy();
+    });
   });
   server.on('connection', (socket) => {
     sockets.add(socket);

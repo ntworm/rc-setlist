@@ -62,6 +62,7 @@ const PLAIN_ACTIONS: ReadonlySet<string> = new Set([
   'import-package',
   'rename-package',
   'pull-master-setlist',
+  'pull-master-setlist-active',
   'peer-code',
   'peer-unpair',
   'peer-ack',

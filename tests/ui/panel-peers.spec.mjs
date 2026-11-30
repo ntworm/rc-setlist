@@ -465,10 +465,11 @@ test('footer peerRoleText derives colour from peer health rather than raw connec
 test('only a slave row whose setlist differs offers Bring from master', async ({ page }) => {
   const inbound = { key: 'inbound:master', role: 'inbound', host: '192.168.1.50' };
   const peers = [
-    healthRow({ ...inbound, health: 'unstable', reason: 'setlist_differs' }),
+    // The link stays ok while the setlist differs: that is what the backend sends.
+    healthRow({ ...inbound, health: 'ok', reason: 'setlist_differs' }),
     healthRow({ ...inbound, health: 'unstable', reason: 'session_differs' }),
     healthRow({
-      health: 'unstable',
+      health: 'ok',
       reason: 'setlist_differs',
       reasonText: 'The slave has another setlist',
     }),
@@ -493,5 +494,5 @@ test('only a slave row whose setlist differs offers Bring from master', async ({
 
   await pull(0).click();
   const envelopes = await sentEnvelopes(page);
-  expect(envelopes.map((item) => item.action)).toEqual(['pull-master-setlist']);
+  expect(envelopes.map((item) => item.action)).toEqual(['pull-master-setlist-active']);
 });

@@ -54,6 +54,7 @@ const SETLIST_ACTIONS: ReadonlySet<string> = new Set([
   'import-package',
   'rename-package',
   'pull-master-setlist',
+  'pull-master-setlist-active',
 ]);
 
 /**
@@ -212,13 +213,24 @@ async function runPackageAction(envelope: PanelEnvelope): Promise<PanelNotice> {
  * setlist of this project. A link that does not answer is said by the catch
  * below: the operator reads the sentence the extension gives.
  */
-async function runMasterSetlistAction(): Promise<PanelNotice> {
+async function runMasterSetlistAction(activate = false): Promise<PanelNotice> {
   const result = await requestMasterSetlist();
+  // From the row of the link, the setlist brought is the one to show: the
+  // slave then holds the order of the master and the warning goes away.
+  if (activate) await selectBroughtSetlist(result.names[0]);
   return {
     tone: 'ok',
     key: 'notice.pulledFromMaster',
     params: { names: result.names.join(', ') },
   };
+}
+
+/**
+ * Makes the setlist just brought from the master the active one.
+ */
+async function selectBroughtSetlist(name: string | undefined): Promise<void> {
+  const profile = bridgeState.profileManager?.list().find((entry) => entry.name === name);
+  if (profile) await executeProfileSelect(profile.id);
 }
 
 /**
@@ -246,6 +258,7 @@ async function dispatchSetlistAction(envelope: PanelEnvelope): Promise<PanelNoti
   const blocked = blockedReason();
   if (blocked) return blocked;
   if (envelope.action === 'pull-master-setlist') return runMasterSetlistAction();
+  if (envelope.action === 'pull-master-setlist-active') return runMasterSetlistAction(true);
   if (envelope.action === 'export-package' || envelope.action === 'import-package') {
     return runPackageAction(envelope);
   }

@@ -494,3 +494,28 @@ test('A3.4: same cues in another setlist order say setlist_differs on the slave'
     { healthTiming: FAST_HEALTH },
   );
 });
+
+test('A3.5: Bring from master on the slave row makes the warning go away', async () => {
+  await withPairedNodes(
+    async ({ child }) => {
+      bridgeState.manager.setCustomOrder(['Song A', 'Song B', 'Song C']);
+      const differs = await waitFor(async () => {
+        const s = await getChildPeerStatus(child);
+        return reasonIs('setlist_differs')(s.peerStatus) ? s : null;
+      }, 3000);
+      assert.ok(differs, 'the slave must report setlist_differs first');
+      const answer = await ipcRequest(
+        child,
+        { type: 'run_setlist_action', action: 'pull-master-setlist-active' },
+        'setlist_action',
+      );
+      assert.equal(answer.notice?.tone, 'ok', JSON.stringify(answer.notice));
+      const cleared = await waitFor(async () => {
+        const s = await getChildPeerStatus(child);
+        return s.peerStatus.reason === 'ok' ? s : null;
+      }, 5000);
+      assert.ok(cleared, 'the slave must settle to ok once the setlist of the master shows');
+    },
+    { healthTiming: FAST_HEALTH },
+  );
+});
