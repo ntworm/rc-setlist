@@ -4,6 +4,32 @@ All notable public changes to Ableton RC Setlist are recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- **Live panel that follows the link by itself**: while the server runs, the
+  panel inside Live repaints the second-computer rows and the OSC state every
+  two seconds, without Refresh. A badge says **Live**, or **Snapshot: press
+  Refresh** when two reads in a row fail. The page is served for that one
+  opening by a listener bound to `127.0.0.1` on a port the system picks; it
+  stops when the panel closes. With the server stopped the panel is the
+  snapshot it always was.
+- **Different Live Sets**: when fewer than half of the locator names of the two
+  computers match, both rows say _Different Live Sets: open the same Set on both
+  computers_ instead of _Markers differ_.
+- **Different setlist, with Bring from master on the row**: when the locators
+  match but the slave shows another song order (and is not in Independent),
+  the slave row says _Different setlist from the master_ and offers **Bring
+  from master** right there; the master row says _The slave has another
+  setlist_. The link stays OK: the slave still follows the transport. A 1.4.0
+  peer never reports it.
+
+### Fixed
+
+- **Link shown as not answering on real sets**: the heartbeat refused a marker
+  list longer than 128 characters, which a set of about ten songs already
+  passes, so every heartbeat of a real set was dropped and the link reported
+  the second computer as not answering. The limit is now 32 768 characters.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
