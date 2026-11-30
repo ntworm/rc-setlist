@@ -139,9 +139,6 @@
     "complexity": {
       "count": 2
     },
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     }
@@ -186,9 +183,6 @@
     "complexity": {
       "count": 2
     },
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 4
     }
@@ -209,9 +203,6 @@
   "src/runtime/bridge-state.ts": {
     "complexity": {
       "count": 2
-    },
-    "max-lines": {
-      "count": 1
     },
     "max-lines-per-function": {
       "count": 2
@@ -315,9 +306,6 @@
     "complexity": {
       "count": 5
     },
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 6
     }
@@ -344,19 +332,11 @@
     }
   },
   "static/ui.test.mjs": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     }
   },
   "tests/core.test.mjs": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "tests/documentation-contract.test.mjs": {
     "max-lines": {
       "count": 1
     }
@@ -387,9 +367,6 @@
     }
   },
   "tests/profile-manager.test.mjs": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -400,9 +377,6 @@
     }
   },
   "tests/profile-ws.test.mjs": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 3
     }
@@ -449,19 +423,11 @@
     }
   },
   "tests/ui/interaction.spec.mjs": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 4
     }
   },
   "tests/ui/layout.spec.mjs": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "tests/ui/mobile-target-hold.spec.mjs": {
     "max-lines": {
       "count": 1
     }
@@ -475,9 +441,6 @@
     }
   },
   "tests/ws-auth.test.mjs": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
