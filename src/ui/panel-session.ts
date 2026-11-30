@@ -86,6 +86,12 @@ const UNPAIR_PREFIX = 'peer-unpair:';
 /** The prefix of the action that acknowledges one second computer's health warning. */
 const ACK_PREFIX = 'peer-ack:';
 
+/** The prefix of the action that makes a waiting computer the slave of this one. */
+const CLAIM_PREFIX = 'peer-claim:';
+
+/** The two roles a computer may choose for itself. */
+const ROLE_ACTIONS: ReadonlySet<string> = new Set(['peer-role:master', 'peer-role:slave']);
+
 /** What a profile id may look like: a uuid, or something close to one. */
 const PROFILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -136,13 +142,15 @@ export function createPanelSession(): PanelSession {
 export function isKnownAction(action: string): boolean {
   if (PLAIN_ACTIONS.has(action)) return true;
   if (LOCALE_ACTIONS.has(action)) return true;
+  if (ROLE_ACTIONS.has(action)) return true;
   if (action.startsWith(FOLLOW_MODE_PREFIX)) {
     return FOLLOW_MODE_VALUES.has(action.slice(FOLLOW_MODE_PREFIX.length));
   }
   if (
     action.startsWith(PAIR_PREFIX) ||
     action.startsWith(UNPAIR_PREFIX) ||
-    action.startsWith(ACK_PREFIX)
+    action.startsWith(ACK_PREFIX) ||
+    action.startsWith(CLAIM_PREFIX)
   ) {
     return action.length <= MAX_ACTION_LENGTH;
   }

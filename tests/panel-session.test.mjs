@@ -313,3 +313,12 @@ test('formatPeerAlertText and buildPeerPanelAlerts format EN and pt-BR alerts', 
     bridgeState.peerAlerts = prev;
   }
 });
+
+test('the role buttons and Make slave reach the extension', () => {
+  for (const action of ['peer-role:slave', 'peer-role:master', 'peer-claim:192.168.1.50:4444']) {
+    assert.equal(isKnownAction(action), true, action);
+    const envelope = decodePanelEnvelope(JSON.stringify({ action, tab: 'network' }));
+    assert.equal(envelope?.action, action);
+  }
+  assert.equal(isKnownAction('peer-role:boss'), false);
+});
