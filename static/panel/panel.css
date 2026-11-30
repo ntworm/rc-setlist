@@ -886,6 +886,16 @@ select {
   flex: 1;
 }
 
+.live-badge {
+  font-size: 0.85em;
+  color: var(--p-ok);
+  white-space: nowrap;
+}
+
+.live-badge.is-snapshot {
+  color: var(--p-warn);
+}
+
 .fold-body {
   display: flex;
   flex-direction: column;

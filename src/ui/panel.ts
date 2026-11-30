@@ -3,6 +3,7 @@ import * as path from 'node:path';
 
 import { embedPanelAssets } from './panel-embed.js';
 import { loadPanelAssets } from './panel-assets.js';
+import { openPanelModal, type PanelLiveStatus } from './panel-live.js';
 import type { ExtensionContext } from '../context.js';
 import {
   startServer,
@@ -400,7 +401,19 @@ async function renderPanelDialog(context: ModalContext, session: PanelSession): 
     notice: session.notice,
   });
   const html = await readPanelHtml(model, isRunning, announcedIp);
-  return await context.ui.showModalDialog(`data:text/html,${encodeURIComponent(html)}`, 880, 780);
+  const readStatus = isRunning ? () => readLiveStatus(announcedIp) : null;
+  return await openPanelModal(context.ui, html, readStatus);
+}
+
+/** The status the live page repaints, read as the panel reads it. */
+function readLiveStatus(announcedIp: string): PanelLiveStatus {
+  const running = isServerRunning();
+  return {
+    peer: peerPanelModel({ locale: getUiLocale(), localIp: announcedIp }),
+    osc: buildOscDiagnosticModel({ serverRunning: running, snapshot: getOscDiagnostics() }),
+    running,
+    serverNow: Date.now(),
+  };
 }
 
 /**

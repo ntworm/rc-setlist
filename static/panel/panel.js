@@ -2,9 +2,13 @@
  * The entry of the panel: what the extension is doing, the three sections
  * and the way the operator moves between them.
  *
- * The page is one picture of the extension. It is not a live feed: the
- * state it shows is the state the extension had when it opened the panel,
- * and the refresh button asks for a new reading.
+ * The page runs in one of two modes. While the server runs, the modal is
+ * served by a loopback listener and panel-live.js reads the status of the
+ * link and of the OSC side every two seconds, repainting only those two
+ * parts through Panel.repaintLive. Otherwise (the server is stopped, the
+ * listener could not start, or the page is the one of the kit) the page is
+ * one picture: the state the extension had when it opened the panel, and
+ * the refresh button asks for a new reading.
  */
 (function () {
   'use strict';
@@ -301,6 +305,19 @@
     renderPeerList(peer);
     renderPeerRole(peer);
   }
+
+  /**
+   * Repaints what the live page follows: the computers behind the link and
+   * the OSC side. Nothing the operator types or holds focus on is touched;
+   * the list waits while one of its buttons holds the focus.
+   */
+  function repaintLive() {
+    const list = el('peerList');
+    if (!(list && list.contains(document.activeElement))) renderPeers();
+    renderOscStatus();
+  }
+
+  Panel.repaintLive = repaintLive;
 
   /**
    * Asks the extension to pair a second computer.

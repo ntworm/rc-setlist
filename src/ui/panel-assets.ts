@@ -2,8 +2,10 @@
  * The files the panel is made of, read from the bundle.
  *
  * The panel runs in two places: as a page of the kit, where the browser
- * loads the files next to it, and as the modal of Live, where there is no
- * server to load anything and every file has to travel inside the page.
+ * loads the files next to it, and as the modal of Live, where every file
+ * travels inside the page. While the server runs, the modal page comes from
+ * a loopback listener of its own (panel-live.ts) that only answers its
+ * status; it still loads no file, so every file travels inside the page.
  *
  * This module knows the files. The embedding module knows how to fold them
  * into the page.
@@ -21,6 +23,7 @@ export const PANEL_SCRIPT_FILES: readonly string[] = [
   'panel-main.js',
   'panel-peer-health.js',
   'panel-peer-role.js',
+  'panel-live.js',
   'panel.js',
 ];
 
