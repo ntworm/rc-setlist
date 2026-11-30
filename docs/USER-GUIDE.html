@@ -382,9 +382,10 @@ Song B [bpm 96]</code></pre>
       The <strong>Network</strong> tab keeps the address of the computer, the addresses detected on
       the network, the protocol, the port and the certificate port. It also keeps the
       <strong>Certificate</strong> card, with the QR that a phone reads to install the certificate
-      once, and the <strong>Second computer</strong> card, with the address, the
-      <strong>Generate code</strong> button and the <strong>Pair</strong> and
-      <strong>Unpair</strong> buttons.
+      once, and the <strong>Second computer</strong> card, with the <strong>Master</strong> and
+      <strong>Slave</strong> role buttons, the computers <strong>Ready to pair</strong>, the
+      <strong>Slave address</strong> field with its <strong>Make slave</strong> button, and
+      <strong>Unpair</strong>.
     </p>
     <h2 id="stage-control">Stage Control</h2>
     <p>Open <code>/setlist</code> from the tokenized controller URL shown in the Live panel.</p>
@@ -467,7 +468,7 @@ Song B [bpm 96]</code></pre>
       <strong>Slave</strong>. The choice is saved and applies every time the extension starts.
       Nobody chooses the role of another computer.
     </p>
-    <p><strong>Pairing with a click.</strong> Use it on a network you trust.</p>
+    <p>Pairing is done with these roles, and only with them.</p>
     <p>
       1. On the <strong>second computer</strong>, start the RC Setlist server, open the Live panel
       and choose <strong>Slave</strong> in the <strong>Second computer</strong> card. The server has
@@ -475,46 +476,33 @@ Song B [bpm 96]</code></pre>
       <strong>main computer</strong>, leave <strong>Master</strong> chosen, open the card and press
       <strong>Show</strong>. The second computer appears under <strong>Ready to pair</strong> with a
       <strong>Make slave</strong> button. 3. Press <strong>Make slave</strong>. The pairing happens
-      at once: no code, and nothing to confirm on the second computer. The main computer stores the
+      at once, with nothing to confirm on the second computer. The main computer stores the
       credential and the fingerprint of the certificate the second computer answered with, and opens
-      the link to it.
+      the link to it. The card then says whether the second computer is answering.
     </p>
     <p>
-      A computer in Slave mode that is not paired yet can be claimed by anyone on the same network
-      who runs RC Setlist. Once it is paired it is locked: every claim is refused until the pairing
-      is undone on the slave, the one of its own master too. A master that lost its pairing gets its
-      slave back when the slave chooses <strong>Master</strong> and then
-      <strong>Slave</strong> again. A computer in Slave mode does not pair other computers and shows
-      no <strong>Make slave</strong> button. To make a master a slave, unpair its own slaves first.
-      Choosing <strong>Master</strong> on a slave undoes its pairing, as
-      <strong>Unpair</strong> does on the slave.
+      When the second computer does not show under <strong>Ready to pair</strong>, type its address
+      in <strong>Slave address</strong> on the main computer, as <code>192.168.1.50</code> or
+      <code>192.168.1.50:4444</code>, and press <strong>Make slave</strong>. A click on a name under
+      <strong>Ready to pair</strong> fills the field too. A computer in Slave mode has no address
+      field and no <strong>Make slave</strong> button: it waits to be paired.
+    </p>
+    <p>
+      A computer waiting in Slave mode can be claimed by any RC Setlist on the same network. Pair on
+      a network you control, and choose <strong>Slave</strong> only when you are about to pair. Once
+      it is paired it is locked: every claim is refused until the pairing is undone on the slave,
+      the one of its own master too. A master that lost its pairing gets its slave back when the
+      slave chooses <strong>Master</strong> and then <strong>Slave</strong> again. To make a master
+      a slave, unpair its own slaves first. Choosing <strong>Master</strong> on a slave undoes its
+      pairing, as <strong>Unpair</strong> does on the slave.
     </p>
     <p>
       When a slave undoes its pairing, with <strong>Unpair</strong> or by choosing
       <strong>Master</strong>, it also replaces the credentials its master was given. The old master
       and the phones that reached the slave straight are disconnected and cannot come back; the next
-      master is handed the new credentials. Every pairing that is accepted, by a click or by a code,
-      also hands out new credentials, so a master paired before keeps working until the slave undoes
-      the pairing or accepts another one.
-    </p>
-    <p>
-      <strong>Pairing with a code.</strong> Use it on a shared or untrusted network, or with a
-      computer that runs an older version. It works whatever role the second computer chose.
-    </p>
-    <p>
-      1. On the <strong>second computer</strong>, start the RC Setlist server and open the Live
-      panel. Go to the <strong>Network</strong> tab and press <strong>Show</strong> in the
-      <strong>Second computer</strong> card. The card shows the address other machines reach it at
-      and a <strong>Generate code</strong> button. The button stays disabled while the server is
-      stopped or running without HTTPS, and the card says why: the pairing route only answers over
-      TLS, because the certificate the computer presents is what pins it afterwards. 2. Press
-      <strong>Generate code</strong>. The panel prints a six-digit code. It lives for ten minutes
-      and works exactly once. 3. On the <strong>main computer</strong>, open the Live panel, go to
-      the <strong>Network</strong> tab and press <strong>Show</strong> in the
-      <strong>Second computer</strong> card. Type the second computer&#39;s address and the code,
-      and press <strong>Pair</strong>. 4. The main computer stores the credential and the
-      fingerprint of the certificate the second computer answered with, and opens the link to it.
-      The card then says whether the second computer is answering.
+      master is handed the new credentials. Every pairing that is accepted also hands out new
+      credentials, so a master paired before keeps working until the slave undoes the pairing or
+      accepts another one.
     </p>
     <p>
       The pairing and the link use port <code>4444</code> on the second computer, the same port a
@@ -616,7 +604,7 @@ Song B [bpm 96]</code></pre>
     </p>
     <h3 id="master-slaves-and-finding-them">Master, slaves and finding them</h3>
     <p>
-      The main computer is the <strong>master</strong>; every computer whose code it typed is a
+      The main computer is the <strong>master</strong>; every computer it made its slave is a
       <strong>slave</strong>. A master may pair several slaves: the
       <strong>Second computer</strong> card lists each one with its state and its own
       <strong>Unpair</strong>, and every transport command goes to all of them. The bar at the
@@ -624,12 +612,12 @@ Song B [bpm 96]</code></pre>
       or Slave and whether the master is talking, and a slave remembers its master after a restart.
     </p>
     <p>
-      While a slave shows a pairing code, or waits in Slave mode for a master, it announces itself
-      on the local network, on UDP port <code>4447</code>. The master lists it under
-      <strong>Ready to pair</strong>. A click on its name fills the address, and only the code is
-      left to type; a computer in Slave mode also has <strong>Make slave</strong>. The announcement
-      carries the name and the port of the computer and whether it waits in Slave mode, never the
-      code. A network that blocks broadcasts between devices leaves the address field as the way in.
+      While a computer waits in Slave mode for a master, it announces itself on the local network,
+      on UDP port <code>4447</code>. The master lists it under <strong>Ready to pair</strong> with
+      <strong>Make slave</strong>, and a click on its name fills the
+      <strong>Slave address</strong> field. The announcement carries the name and the port of the
+      computer and whether it waits in Slave mode, and no credential. A network that blocks
+      broadcasts between devices leaves the <strong>Slave address</strong> field as the way in.
     </p>
     <p>
       On a slave, <strong>Bring from master</strong> in the <strong>Import</strong> card brings the
@@ -905,6 +893,6 @@ Song B [bpm 96]</code></pre>
       The full reasoning is in
       <a href="architecture/song-identity.html">docs/architecture/song-identity.md</a>.
     </p>
-    <div class="source">Rendered from <code>docs\USER-GUIDE.md</code> on 2026-11-28.</div>
+    <div class="source">Rendered from <code>docs\USER-GUIDE.md</code> on 2026-11-30.</div>
   </body>
 </html>

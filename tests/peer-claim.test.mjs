@@ -269,7 +269,7 @@ test('the master reads every refusal of a claim in its language', async (t) => {
     'that computer cannot be paired by a click',
     'too many attempts on that computer',
   ].map((detail) => pairFailureText('h', detail, 'pt-BR'));
-  assert.match(texts[0], /pareie com um código/);
+  assert.match(texts[0], /atualize o RC Setlist nele/);
   assert.match(texts[1], /espere um minuto/);
 });
 

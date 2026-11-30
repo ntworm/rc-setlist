@@ -63,7 +63,6 @@ const PLAIN_ACTIONS: ReadonlySet<string> = new Set([
   'rename-package',
   'pull-master-setlist',
   'pull-master-setlist-active',
-  'peer-code',
   'peer-unpair',
   'peer-ack',
 ]);
@@ -76,9 +75,6 @@ const FOLLOW_MODE_PREFIX = 'set-follow-mode:';
 
 /** The closed set of slave follow modes accepted by the panel. */
 const FOLLOW_MODE_VALUES: ReadonlySet<string> = new Set(['follow', 'transport', 'independent']);
-
-/** The prefix of the action that pairs a second computer. */
-const PAIR_PREFIX = 'peer-pair:';
 
 /** The prefix of the action that unpairs one second computer. */
 const UNPAIR_PREFIX = 'peer-unpair:';
@@ -134,10 +130,10 @@ export function createPanelSession(): PanelSession {
 /**
  * Whether an action is one the panel may send.
  *
- * The pairing action carries an address and a code in the action itself, and
- * the unpairing of one computer carries an address and a port: they are the
- * actions the panel has always sent as a plain string, and the extension
- * still has to understand them.
+ * The unpairing of one computer carries an address and a port, and the claim
+ * of a waiting slave carries an address: they are the actions the panel has
+ * always sent as a plain string, and the extension still has to understand
+ * them. The pairing code is gone: the panel claims a slave by its address.
  */
 export function isKnownAction(action: string): boolean {
   if (PLAIN_ACTIONS.has(action)) return true;
@@ -147,7 +143,6 @@ export function isKnownAction(action: string): boolean {
     return FOLLOW_MODE_VALUES.has(action.slice(FOLLOW_MODE_PREFIX.length));
   }
   if (
-    action.startsWith(PAIR_PREFIX) ||
     action.startsWith(UNPAIR_PREFIX) ||
     action.startsWith(ACK_PREFIX) ||
     action.startsWith(CLAIM_PREFIX)

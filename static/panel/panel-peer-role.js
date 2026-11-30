@@ -38,15 +38,17 @@
     if (hint) hint.hidden = !(active === 'slave' && peer.role !== 'slave');
   }
 
-  /** The button that fills the address of one computer into the pairing form. */
+  /** The button that fills the address of one computer into the address field. */
   function addressButton(one) {
     const button = document.createElement('button');
     button.className = 'btn small';
     button.type = 'button';
     button.textContent = `${one.name} \xB7 ${one.host}`;
     button.onclick = () => {
-      el('peerHostInput').value = one.host;
-      el('peerCodeInput').focus();
+      const field = el('peerHostInput');
+      if (!field) return;
+      field.value = one.host;
+      field.focus();
     };
     return button;
   }
@@ -72,6 +74,11 @@
     const canClaim = peer.ownRole !== 'slave';
     // The list is painted again on every render, never added to.
     list.textContent = '';
+    // A slave waits to be paired: the computers around it are of no use to it.
+    if (!canClaim) {
+      found.hidden = true;
+      return;
+    }
     for (const one of peer.discovered || []) {
       list.appendChild(addressButton(one));
       if (one.claimable === true && canClaim) list.appendChild(claimButton(one));
@@ -79,9 +86,20 @@
     found.hidden = list.childElementCount === 0;
   }
 
+  /**
+   * The address row belongs to a master: a computer in Slave mode waits to
+   * be paired, so it never offers an address of its own.
+   */
+  function syncAddressRow(peer) {
+    const row = el('peerAddressRow');
+    if (!row) return;
+    row.hidden = peer.ownRole === 'slave';
+  }
+
   /** Paints the role of this computer and the computers that answered. */
   function render(peer) {
     syncOwnRole(peer || {});
+    syncAddressRow(peer || {});
     renderFound(peer || {});
   }
 

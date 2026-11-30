@@ -117,8 +117,12 @@ All examples in this repository are fictional. See
 
 A main computer, the **master**, can pair one or more second computers, the
 **slaves**, from the **Second computer** card in the **Network** tab of the Live
-panel. The slave shows a six-digit code; the master enters its address and the
-code. The link uses pinned certificates.
+panel. On the slave, choose **Slave**. On the master, press **Make slave** next
+to it under **Ready to pair**; when it does not show there, type its address in
+**Slave address** and press **Make slave**. The link uses pinned certificates.
+
+A computer waiting in Slave mode can be claimed by any RC Setlist on the same
+network, so pair on a network you control.
 
 - **Commands.** Play, Stop, jumps, metronome, quantization, count-in, refresh
   and panic given on the master go to every slave. Each slave confirms each
@@ -154,8 +158,7 @@ Full details in the [1.4.0 release notes](https://github.com/ntworm/rc-setlist/b
 - **Stop without the master.** If the master drops, the phone keeps Stop and
   Play for the slaves it still reaches.
 - **Pairing with a click.** Choose Slave on the second computer, and the master
-  pairs it with one **Make slave** click, no code. The code stays for shared
-  networks.
+  pairs it with one **Make slave** click.
 
 ## What is new in 1.3.0
 
@@ -687,8 +690,9 @@ everything. The **Copy path** button copies the path of the folder.
 The **Network** tab keeps the address of the computer, the addresses detected on
 the network, the protocol, the port and the certificate port. It also keeps the
 **Certificate** card, with the QR that a phone reads to install the certificate
-once, and the **Second computer** card, with the address, the **Generate code**
-button and the **Pair** and **Unpair** buttons.
+once, and the **Second computer** card, with the **Master** and **Slave** role
+buttons, the computers **Ready to pair**, the **Slave address** field with its
+**Make slave** button, and **Unpair**.
 
 ## Stage Control
 
@@ -763,7 +767,7 @@ in the **Network** tab of the Live panel: **Master**, the default, or **Slave**.
 The choice is saved and applies every time the extension starts. Nobody chooses
 the role of another computer.
 
-**Pairing with a click.** Use it on a network you trust.
+Pairing is done with these roles, and only with them.
 
 1. On the **second computer**, start the RC Setlist server, open the Live panel
    and choose **Slave** in the **Second computer** card. The server has to run
@@ -771,46 +775,32 @@ the role of another computer.
 2. On the **main computer**, leave **Master** chosen, open the card and press
    **Show**. The second computer appears under **Ready to pair** with a
    **Make slave** button.
-3. Press **Make slave**. The pairing happens at once: no code, and nothing to
-   confirm on the second computer. The main computer stores the credential and
-   the fingerprint of the certificate the second computer answered with, and
-   opens the link to it.
+3. Press **Make slave**. The pairing happens at once, with nothing to confirm
+   on the second computer. The main computer stores the credential and the
+   fingerprint of the certificate the second computer answered with, and opens
+   the link to it. The card then says whether the second computer is answering.
 
-A computer in Slave mode that is not paired yet can be claimed by anyone on the
-same network who runs RC Setlist. Once it is paired it is locked: every claim
-is refused until the pairing is undone on the slave, the one of its own master
-too. A master that lost its pairing gets its slave back when the slave chooses
-**Master** and then **Slave** again. A computer in
-Slave mode does not pair other computers and shows no **Make slave** button.
-To make a master a slave, unpair its own slaves first. Choosing **Master** on a
-slave undoes its pairing, as **Unpair** does on the slave.
+When the second computer does not show under **Ready to pair**, type its
+address in **Slave address** on the main computer, as `192.168.1.50` or
+`192.168.1.50:4444`, and press **Make slave**. A click on a name under
+**Ready to pair** fills the field too. A computer in Slave mode has no address
+field and no **Make slave** button: it waits to be paired.
+
+A computer waiting in Slave mode can be claimed by any RC Setlist on the same
+network. Pair on a network you control, and choose **Slave** only when you are
+about to pair. Once it is paired it is locked: every claim is refused until the
+pairing is undone on the slave, the one of its own master too. A master that
+lost its pairing gets its slave back when the slave chooses **Master** and then
+**Slave** again. To make a master a slave, unpair its own slaves first.
+Choosing **Master** on a slave undoes its pairing, as **Unpair** does on the
+slave.
 
 When a slave undoes its pairing, with **Unpair** or by choosing **Master**, it
 also replaces the credentials its master was given. The old master and the
 phones that reached the slave straight are disconnected and cannot come back;
-the next master is handed the new credentials. Every pairing that is accepted, by a click
-or by a code, also hands out new credentials, so a master paired before keeps
-working until the slave undoes the pairing or accepts another one.
-
-**Pairing with a code.** Use it on a shared or untrusted network, or with a
-computer that runs an older version. It works whatever role the second computer
-chose.
-
-1. On the **second computer**, start the RC Setlist server and open the Live
-   panel. Go to the **Network** tab and press **Show** in the **Second
-   computer** card. The card shows the address other machines reach it at and a
-   **Generate code** button. The button stays disabled while the server is
-   stopped or running without HTTPS, and the card says why: the pairing route
-   only answers over TLS, because the certificate the computer presents is what
-   pins it afterwards.
-2. Press **Generate code**. The panel prints a six-digit code. It lives for
-   ten minutes and works exactly once.
-3. On the **main computer**, open the Live panel, go to the **Network** tab and
-   press **Show** in the **Second computer** card. Type the second computer's
-   address and the code, and press **Pair**.
-4. The main computer stores the credential and the fingerprint of the
-   certificate the second computer answered with, and opens the link to it.
-   The card then says whether the second computer is answering.
+the next master is handed the new credentials. Every pairing that is accepted
+also hands out new credentials, so a master paired before keeps working until
+the slave undoes the pairing or accepts another one.
 
 The pairing and the link use port `4444` on the second computer, the same port
 a phone opens, so its firewall has to let that port in.
@@ -859,20 +849,19 @@ warm-up or the `5 min` oscillating-link hold).
 
 ### Master, slaves and finding them
 
-The main computer is the **master**; every computer whose code it typed is a
+The main computer is the **master**; every computer it made its slave is a
 **slave**. A master may pair several slaves: the **Second computer** card lists
 each one with its state and its own **Unpair**, and every transport command goes
 to all of them. The bar at the bottom of the panel says the role of this
 computer, Master with how many slaves are connected, or Slave and whether the
 master is talking, and a slave remembers its master after a restart.
 
-While a slave shows a pairing code, or waits in Slave mode for a master, it
-announces itself on the local network, on UDP port `4447`. The master lists it
-under **Ready to pair**. A click on its name fills the address, and only the
-code is left to type; a computer in Slave mode also has **Make slave**. The
-announcement carries the name and the port of the computer and whether it waits
-in Slave mode, never the code. A network that blocks broadcasts
-between devices leaves the address field as the way in.
+While a computer waits in Slave mode for a master, it announces itself on the
+local network, on UDP port `4447`. The master lists it under **Ready to pair**
+with **Make slave**, and a click on its name fills the **Slave address** field.
+The announcement carries the name and the port of the computer and whether it
+waits in Slave mode, and no credential. A network that blocks broadcasts between
+devices leaves the **Slave address** field as the way in.
 
 On a slave, **Bring from master** in the **Import** card brings the active
 setlist of the master, with its order, notes, colours and lyrics, as a new
@@ -1376,7 +1365,7 @@ panel report the measured state of each link:
 - **UNSTABLE — Out of step**: the slave playhead differed from the master for `3 s` outside a pending quantized jump or active loop. Verify that Ableton **Link** is **on** and **Start Stop Sync** is **off** on both computers, and keep the slave in **Follow all** under **Slave mode** in the Live panel's **Network** tab (in **Follow transport** a stopped slave at another beat only alerts).
 - **DOWN — Link down / Remote link down / Local or Remote Live/OSC unavailable**: no frames arrived for `3 s` or AbletonOSC is not responding on one of the machines. If the full-screen red alarm appears on stage, press **Dismiss alarm** to continue operating with the red transport badge while restoring the network cable or restarting RC Setlist on the offline machine.
 - **DIFFERENT VERSIONS**: the master and slave are on different RC Setlist link protocols. Install the exact same RC Setlist release on both computers.
-- **CERTIFICATE CHANGED**: the slave generated a new TLS certificate. In the Live panel's **Network** tab, press **Unpair**, generate a new six-digit code on the slave, and pair again.
+- **CERTIFICATE CHANGED**: the slave generated a new TLS certificate. In the master's Live panel, **Network** tab, press **Unpair** on that row. On the slave, choose **Slave** again (choose **Master** first if it still shows **Slave**). On the master, press **Make slave** under **Ready to pair**, or type the slave address in **Slave address** and press **Make slave**.
 - **`SLAVE DID NOT EXECUTE: <command>` / `Executed late: <command>`**: a command missed its delivery deadline or failed on the slave. Check the link health row and repeat the cue or transport action if needed.
 - **Independent** tag beside a computer: that slave runs in **Independent** mode. The master sends it no commands and raises no alerts for it; switch the slave back to **Follow all** or **Follow transport** under **Slave mode** in its Live panel to make it follow again.
 - **`SLAVE STILL NOT STOPPED`**: the master stopped or triggered panic while the slave was unreachable for more than `1 s`. The stop command stays queued and executes automatically as soon as the slave reconnects; if the link is physically severed, stop the slave machine directly.

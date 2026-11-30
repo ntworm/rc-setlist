@@ -17,7 +17,7 @@ import {
   type OwnPeerRole,
   type UiLocale,
 } from '../preferences.js';
-import { claim } from '../runtime/pairing.js';
+import { claim, DEFAULT_PEER_PORT } from '../runtime/pairing.js';
 import { forgetSlaveRole } from '../runtime/peer-credentials.js';
 import { startPeerLinks } from '../runtime/peer-link.js';
 import { readHostPortInput } from './peer-host-input.js';
@@ -46,14 +46,17 @@ export interface PeerRoleActionResult {
 
 /**
  * Reads a role or claim action, or null when the string is neither. The
- * address of a claim is checked like the address of a pairing.
+ * address of a claim is checked like the address of a pairing. The operator
+ * may type the address of the slave with its port or without it: an address
+ * alone names the port every RC Setlist serves on by default.
  */
 export function parsePeerRoleAction(action: string): PeerRoleAction | null {
   if (action === `${ROLE_PREFIX}master` || action === `${ROLE_PREFIX}slave`) {
     return { kind: 'role', role: action.slice(ROLE_PREFIX.length) as OwnPeerRole };
   }
   if (!action.startsWith(CLAIM_PREFIX)) return null;
-  const read = readHostPortInput(action.slice(CLAIM_PREFIX.length));
+  const rest = action.slice(CLAIM_PREFIX.length);
+  const read = readHostPortInput(rest.includes(':') ? rest : `${rest}:${DEFAULT_PEER_PORT}`);
   return read ? { kind: 'claim', host: read.host, port: read.port } : null;
 }
 

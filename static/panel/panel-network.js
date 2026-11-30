@@ -320,24 +320,11 @@
     if (hostInput && !hostInput.value) hostInput.value = peer.host || '';
   }
 
-  /** The code of the second computer and the button that asks for it. */
-  function renderPeerCode(peer) {
-    const activeCode = el('peerActiveCode');
-    const codeHint = el('peerCodeHint');
-    const codeButton = el('btnPeerCode');
-    if (activeCode) activeCode.textContent = peer.code || '';
-    if (codeHint) codeHint.textContent = peer.codeHint || '';
-    if (codeButton) codeButton.disabled = !peer.canGenerateCode;
-  }
-
   /** The second computer, and the computers that answered on the network. */
   function renderPeer() {
     const peer = window.INITIAL_PEER || {};
     renderPeerStatus(peer);
-    renderPeerCode(peer);
     if (Panel.peerRole) Panel.peerRole.render(peer);
-    const details = el('peerDetails');
-    if (peer.code && details && details.hidden) togglePeerDetails();
   }
 
   /** Draws the code of the certificate page. */

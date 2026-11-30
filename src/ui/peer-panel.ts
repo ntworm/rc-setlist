@@ -15,12 +15,7 @@ import {
   type UiLocale,
 } from '../preferences.js';
 import { getServer, isServerRunning, isServerTls } from '../index.js';
-import {
-  currentPairingCode,
-  DEFAULT_PEER_PORT,
-  generatePairingCode,
-  pair,
-} from '../runtime/pairing.js';
+import { DEFAULT_PEER_PORT, generatePairingCode, pair } from '../runtime/pairing.js';
 import { getInboundLastSeen } from '../runtime/peer-inbound.js';
 import { forgetSlaveRole } from '../runtime/peer-credentials.js';
 import {
@@ -67,7 +62,11 @@ export {
 } from './peer-panel-health.js';
 export { isValidPeerHost } from './peer-host-input.js';
 
-/** The prefix every peer action carries. */
+/**
+ * The prefix of the pairing by code. The panel no longer sends it (it claims
+ * a slave by its address), but the pairing protocol stays for now, so the
+ * extension still reads it when it is called directly.
+ */
 const PAIR_PREFIX = 'peer-pair:';
 
 /** The prefix of the action that unpairs one computer of the list. */
@@ -114,14 +113,6 @@ export interface PeerPanelModel {
   serverRunning: boolean;
   /** Whether the running server came up over TLS. */
   tlsEnabled: boolean;
-  /** Whether a pairing code is alive right now. */
-  codeActive: boolean;
-  /** The live pairing code, when there is one. */
-  code: string | null;
-  /** Whether the operator may ask for a new pairing code. */
-  canGenerateCode: boolean;
-  /** Why the pairing code may or may not be asked for. */
-  codeHint: string;
   /** Server wall-clock timestamp when the model was built, for age formatting. */
   serverNow?: number;
   /** The computers this one is paired with, one row each. */
@@ -141,6 +132,15 @@ export interface PeerPanelModel {
   ownRole?: OwnPeerRole;
   /** Active command execution alerts keyed by peer key. */
   alerts?: Record<string, PeerPanelAlertDisplay>;
+  /**
+   * The pairing code fields of the removed code UI. The model no longer
+   * fills them and the panel no longer reads them; only the empty model of
+   * panel-model.ts still names them.
+   */
+  codeActive?: boolean;
+  code?: string | null;
+  canGenerateCode?: boolean;
+  codeHint?: string;
 }
 
 /**
@@ -166,7 +166,9 @@ function parsePairAction(rest: string): PeerAction | null {
  *
  * Returns null for anything that is not one of the actions: an unknown
  * action, an address that is not a plain address, a code that is not six
- * digits, and a port that is not a port.
+ * digits, and a port that is not a port. The panel itself claims a slave by
+ * its address; the code actions are read only for direct callers, since the
+ * panel session no longer lets the panel send them.
  */
 export function parsePeerAction(action: string): PeerAction | null {
   if (action === 'peer-unpair') return { kind: 'unpair' };
@@ -182,13 +184,11 @@ export function parsePeerAction(action: string): PeerAction | null {
 }
 
 /**
- * The address and the code as the operator meant them.
- *
- * The card shows the address of the second computer with its port, and people
- * type what they read: a link with its scheme, the port, spaces in the code or digits
- * from another keyboard layout. All of these name the same computer and code.
+ * The address and the code as the operator meant them: a link with its
+ * scheme, the port, spaces in the code or digits from another keyboard
+ * layout all name the same computer and code.
  */
-export function readPairInput(rest: string): { host: string; code: string } | null {
+function readPairInput(rest: string): { host: string; code: string } | null {
   const separator = rest.lastIndexOf(':');
   if (separator <= 0) return null;
   const code = rest
@@ -223,19 +223,7 @@ function invalidInputText(action: string, locale: UiLocale): string {
 }
 
 /**
- * The sentence shown when the stored pairing could not be removed.
- */
-function unpairFailureText(locale: UiLocale): string {
-  const templates: Record<UiLocale, string> = {
-    en: 'Could not undo the pairing: the stored pairing could not be removed, so the second computer is still paired.',
-    'pt-BR':
-      'Não foi possível desfazer o pareamento: o pareamento salvo não pôde ser apagado, então o segundo computador continua pareado.',
-  };
-  return templates[locale];
-}
-
-/**
- * Pairs with the second computer and opens the link to it.
+ * Pairs with the second computer by code and opens the link to it.
  */
 async function pairAndLink(
   host: string,
@@ -252,6 +240,18 @@ async function pairAndLink(
   // Every computer this one is paired with gets a link, not only the new one.
   startPeerLinks(readPeerConfigs());
   return { ok: true };
+}
+
+/**
+ * The sentence shown when the stored pairing could not be removed.
+ */
+function unpairFailureText(locale: UiLocale): string {
+  const templates: Record<UiLocale, string> = {
+    en: 'Could not undo the pairing: the stored pairing could not be removed, so the second computer is still paired.',
+    'pt-BR':
+      'Não foi possível desfazer o pareamento: o pareamento salvo não pôde ser apagado, então o segundo computador continua pareado.',
+  };
+  return templates[locale];
 }
 
 function unpairAllPeers(locale: UiLocale): PeerActionResult {
@@ -298,16 +298,14 @@ async function executePeerAction(
 /**
  * Runs a peer action.
  *
- * Pairing stores the credential the second computer handed out and opens the
- * link to it; unpairing forgets the credential and closes the link; unpairing
- * one computer forgets that one alone and leaves the others paired; asking
- * for a code prints the one the main computer will be given. Choosing the
- * role of this computer and claiming a computer that waits in Slave mode are
- * run by the role panel.
+ * Unpairing forgets the credential and closes the link; unpairing one
+ * computer forgets that one alone and leaves the others paired. Choosing the
+ * role of this computer and claiming a computer that waits in Slave mode,
+ * the only pairing the panel offers, are run by the role panel. The pairing
+ * by code is still read for direct callers while the protocol stays.
  *
- * The panel always pairs on the default port. The port is a parameter so a
- * test can pair with a server on a port of its own instead of 4444, which a
- * running Live holds.
+ * The port is the one a pairing by code is made on; a test passes a port of
+ * its own instead of 4444, which a running Live holds.
  */
 export async function runPeerAction(
   action: string,
@@ -321,20 +319,6 @@ export async function runPeerAction(
       : { ok: false };
   }
   return await executePeerAction(parsed, locale, port);
-}
-
-function codeHint(serverRunning: boolean, tlsEnabled: boolean, locale: UiLocale): string {
-  if (!serverRunning) {
-    return locale === 'pt-BR'
-      ? 'Inicie o servidor para gerar um código de pareamento.'
-      : 'Start the server to hand out a pairing code.';
-  }
-  if (!tlsEnabled) {
-    return locale === 'pt-BR'
-      ? 'O servidor precisa rodar em HTTPS para gerar um código de pareamento.'
-      : 'The server has to run over HTTPS to hand out a pairing code.';
-  }
-  return '';
 }
 
 function servingPort(): number {
@@ -376,7 +360,6 @@ export function peerPanelModel(options: PeerPanelOptions = {}): PeerPanelModel {
   const configs = readPeerConfigs();
   const serverRunning = isServerRunning();
   const tlsEnabled = isServerTls();
-  const code = currentPairingCode();
   const { role, masterAddress } = readPeerRole();
   const inboundLastSeenAt = getInboundLastSeen()?.lastSeenAt ?? null;
   const peers = buildPeerPanelRows(
@@ -394,10 +377,6 @@ export function peerPanelModel(options: PeerPanelOptions = {}): PeerPanelModel {
     localIp: options.localIp ?? pickLanIps(getLanAddresses()).primary,
     serverRunning,
     tlsEnabled,
-    codeActive: code !== null,
-    code,
-    canGenerateCode: serverRunning && tlsEnabled,
-    codeHint: codeHint(serverRunning, tlsEnabled, locale),
     serverNow: Date.now(),
     peers,
     discovered: unpairedDiscoveredPeers(configs),

@@ -8,9 +8,6 @@ const PEER = {
   host: '',
   port: 4444,
   localIp: '192.168.1.50',
-  code: null,
-  canGenerateCode: true,
-  codeHint: '',
   ownRole: 'master',
   discovered: [
     { host: '192.168.1.77', name: 'Studio', port: 4444, claimable: true },
@@ -76,6 +73,54 @@ test('a computer in Slave mode waits and offers no Make slave', async ({ page })
   await expect(page.locator('#peerOwnRoleHint')).toBeVisible();
   await expect(page.locator('#peerOwnRoleHint')).toContainText('Esperando um master');
   await page.locator('#btnPeerToggle').click();
-  await expect(page.locator('#peerFoundList .peer-claim')).toHaveCount(0);
-  await expect(page.locator('#peerFoundList button')).toHaveCount(2);
+  await expect(page.locator('#peerFoundList button')).toHaveCount(0);
+  await expect(page.locator('#peerFound')).toBeHidden();
+});
+
+test('a master types the slave address and makes it its slave', async ({ page }) => {
+  await openCard(page);
+  await page.locator('#btnPeerToggle').click();
+  const field = page.locator('#peerHostInput');
+  const makeSlave = page.locator('#btnPeerMakeSlave');
+  await expect(page.locator('#peerAddressRow')).toBeVisible();
+  await expect(page.locator('#peerAddressRow')).toContainText('Slave address');
+  await expect(makeSlave).toHaveText('Make slave');
+  await field.fill('192.168.1.50');
+  await makeSlave.click();
+  await field.fill(' 192.168.1.50:4444 ');
+  await makeSlave.click();
+  expect(await sentActions(page)).toEqual([
+    'peer-claim:192.168.1.50',
+    'peer-claim:192.168.1.50:4444',
+  ]);
+});
+
+test('Make slave with an empty field focuses it and sends nothing', async ({ page }) => {
+  await openCard(page);
+  await page.locator('#btnPeerToggle').click();
+  await page.locator('#peerHostInput').fill('   ');
+  await page.locator('#btnPeerMakeSlave').click();
+  expect(await sentActions(page)).toEqual([]);
+  await expect(page.locator('#peerHostInput')).toBeFocused();
+});
+
+test('an address of Ready to pair fills the field that Make slave sends', async ({ page }) => {
+  await openCard(page);
+  await page.locator('#btnPeerToggle').click();
+  await page.locator('#peerFoundList button', { hasText: 'Backline' }).click();
+  await expect(page.locator('#peerHostInput')).toHaveValue('192.168.1.78');
+  await expect(page.locator('#peerHostInput')).toBeFocused();
+  await page.locator('#btnPeerMakeSlave').click();
+  expect(await sentActions(page)).toEqual(['peer-claim:192.168.1.78']);
+});
+
+test('a computer in Slave mode has no address row, and nobody has a code', async ({ page }) => {
+  await openCard(page, { ...PEER, ownRole: 'slave' });
+  await page.locator('#btnPeerToggle').click();
+  await expect(page.locator('#peerAddressRow')).toBeHidden();
+  await expect(page.locator('#btnPeerMakeSlave')).toBeHidden();
+  for (const gone of ['#btnPeerCode', '#peerCodeInput', '#btnPeerPair', '#peerActiveCode']) {
+    await expect(page.locator(gone)).toHaveCount(0);
+  }
+  await expect(page.locator('#peerCodeHint')).toHaveCount(0);
 });

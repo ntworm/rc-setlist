@@ -76,9 +76,6 @@ const LIVE_PEER = {
   host: '',
   port: 4444,
   localIp: '192.168.1.50',
-  code: null,
-  canGenerateCode: true,
-  codeHint: '',
 };
 
 // The two computers paired with this one: the first one is talking.

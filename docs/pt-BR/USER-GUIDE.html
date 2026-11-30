@@ -386,8 +386,10 @@ Música B [bpm 96]</code></pre>
       A aba <strong>Rede</strong> guarda o endereço do computador, os endereços detectados na rede,
       o protocolo, a porta e a porta do certificado. Ela também guarda o cartão
       <strong>Certificado</strong>, com o QR que o celular lê para instalar o certificado uma vez, e
-      o cartão <strong>Segundo computador</strong>, com o endereço, o botão
-      <strong>Gerar código</strong> e os botões <strong>Parear</strong> e <strong>Desfazer</strong>.
+      o cartão <strong>Segundo computador</strong>, com os botões de papel <strong>Master</strong> e
+      <strong>Slave</strong>, os computadores <strong>Prontos para parear</strong>, o campo
+      <strong>Endereço do slave</strong> com o botão <strong>Tornar slave</strong>, e o
+      <strong>Desfazer</strong>.
     </p>
     <h2 id="controle-de-palco">Controle de palco</h2>
     <p>Abra <code>/setlist</code> pela URL de controle com token mostrada no painel do Live.</p>
@@ -470,7 +472,7 @@ Música B [bpm 96]</code></pre>
       <strong>Slave</strong>. A escolha fica salva e vale sempre que a extensão inicia. Ninguém
       escolhe o papel de outro computador.
     </p>
-    <p><strong>Parear com um clique.</strong> Use numa rede em que você confia.</p>
+    <p>O pareamento é feito por esses papéis, e só por eles.</p>
     <p>
       1. No <strong>segundo computador</strong>, inicie o servidor do RC Setlist, abra o painel do
       Live e escolha <strong>Slave</strong> no cartão <strong>Segundo computador</strong>. O
@@ -478,47 +480,36 @@ Música B [bpm 96]</code></pre>
       <strong>computador principal</strong>, deixe <strong>Master</strong> escolhido, abra o cartão
       e aperte <strong>Mostrar</strong>. O segundo computador aparece em
       <strong>Prontos para parear</strong> com um botão <strong>Tornar slave</strong>. 3. Aperte
-      <strong>Tornar slave</strong>. O pareamento acontece na hora: sem código e sem nada para
-      confirmar no segundo computador. O computador principal guarda a credencial e a impressão
-      digital do certificado com que o segundo computador respondeu, e abre o link para ele.
+      <strong>Tornar slave</strong>. O pareamento acontece na hora, sem nada para confirmar no
+      segundo computador. O computador principal guarda a credencial e a impressão digital do
+      certificado com que o segundo computador respondeu, e abre o link para ele. O cartão passa a
+      dizer se o segundo computador está respondendo.
     </p>
     <p>
-      Um computador em modo Slave que ainda não foi pareado pode ser pego por qualquer pessoa na
-      mesma rede que rode o RC Setlist. Depois de pareado, ele fica preso: todo pedido é recusado
-      até o pareamento ser desfeito no slave, o do próprio master também. Um master que perdeu o
-      pareamento recupera o slave quando o slave escolhe <strong>Master</strong> e depois
-      <strong>Slave</strong> de novo. Um computador em modo Slave não pareia outros computadores e
-      não mostra o botão <strong>Tornar slave</strong>. Para tornar um master slave, desfaça antes
-      os pareamentos dos slaves dele. Escolher <strong>Master</strong> num slave desfaz o pareamento
-      dele, como o <strong>Desfazer</strong> faz no slave.
+      Quando o segundo computador não aparece em <strong>Prontos para parear</strong>, digite o
+      endereço dele em <strong>Endereço do slave</strong> no computador principal, como
+      <code>192.168.1.50</code> ou <code>192.168.1.50:4444</code>, e aperte
+      <strong>Tornar slave</strong>. Um clique num nome em
+      <strong>Prontos para parear</strong> também preenche o campo. Um computador em modo Slave não
+      tem o campo de endereço nem o botão <strong>Tornar slave</strong>: ele espera ser pareado.
+    </p>
+    <p>
+      Um computador esperando em modo Slave pode ser tomado por qualquer RC Setlist na mesma rede.
+      Pareie numa rede que você controla, e escolha <strong>Slave</strong> só na hora de parear.
+      Depois de pareado, ele fica preso: todo pedido é recusado até o pareamento ser desfeito no
+      slave, o do próprio master também. Um master que perdeu o pareamento recupera o slave quando o
+      slave escolhe <strong>Master</strong> e depois <strong>Slave</strong> de novo. Para tornar um
+      master slave, desfaça antes os pareamentos dos slaves dele. Escolher
+      <strong>Master</strong> num slave desfaz o pareamento dele, como o
+      <strong>Desfazer</strong> faz no slave.
     </p>
     <p>
       Quando um slave desfaz o pareamento, com <strong>Desfazer</strong> ou escolhendo
       <strong>Master</strong>, ele também troca as credenciais que o master dele recebeu. O master
       antigo e os celulares que falavam direto com o slave são desconectados e não voltam; o próximo
-      master recebe as credenciais novas. Todo pareamento aceito, por clique ou por código, também
-      entrega credenciais novas, então um master pareado antes continua funcionando até o slave
-      desfazer o pareamento ou aceitar outro.
-    </p>
-    <p>
-      <strong>Parear com um código.</strong> Use numa rede compartilhada ou em que você não confia,
-      ou com um computador que roda uma versão mais antiga. Funciona seja qual for o papel que o
-      segundo computador escolheu.
-    </p>
-    <p>
-      1. No <strong>segundo computador</strong>, inicie o servidor do RC Setlist e abra o painel
-      dentro do Live. Vá na aba <strong>Rede</strong> e aperte <strong>Mostrar</strong> para abrir o
-      cartão <strong>Segundo computador</strong>. O cartão mostra o endereço que as outras máquinas
-      alcançam e o botão <strong>Gerar código</strong>. O botão fica desabilitado enquanto o
-      servidor está parado ou rodando sem HTTPS, e o cartão diz o motivo: a rota de pareamento só
-      responde sobre TLS, porque é o certificado que o computador apresenta que o prende depois. 2.
-      Aperte <strong>Gerar código</strong>. O painel mostra um código de seis dígitos. Ele vale por
-      dez minutos e funciona exatamente uma vez. 3. No <strong>computador principal</strong>, abra o
-      painel dentro do Live, vá na aba <strong>Rede</strong> e aperte <strong>Mostrar</strong> para
-      abrir o cartão <strong>Segundo computador</strong>. Digite o endereço do segundo computador e
-      o código e aperte <strong>Parear</strong>. 4. O computador principal guarda a credencial e a
-      impressão digital do certificado com que o segundo computador respondeu, e abre o link para
-      ele. O cartão passa a dizer se o segundo computador está respondendo.
+      master recebe as credenciais novas. Todo pareamento aceito também entrega credenciais novas,
+      então um master pareado antes continua funcionando até o slave desfazer o pareamento ou
+      aceitar outro.
     </p>
     <p>
       O pareamento e o link usam a porta <code>4444</code> do segundo computador, a mesma que um
@@ -625,20 +616,20 @@ Música B [bpm 96]</code></pre>
     </p>
     <h3 id="master-slaves-e-como-ach-los">Master, slaves e como achá-los</h3>
     <p>
-      O computador principal é o <strong>master</strong>; cada computador cujo código ele digitou é
-      um <strong>slave</strong>. Um master pode parear vários slaves: o cartão
+      O computador principal é o <strong>master</strong>; cada computador que ele tornou slave é um
+      <strong>slave</strong>. Um master pode parear vários slaves: o cartão
       <strong>Segundo computador</strong> lista cada um com seu estado e seu próprio
       <strong>Desfazer</strong>, e todo comando de transporte vai para todos. A barra de baixo do
       painel diz o papel deste computador, Master com quantos slaves estão conectados, ou Slave e se
       o master está falando com ele, e o slave lembra do master depois de reiniciar.
     </p>
     <p>
-      Enquanto mostra um código de pareamento, ou espera um master em modo Slave, o slave se anuncia
-      na rede local, na porta UDP <code>4447</code>. O master o lista em
-      <strong>Prontos para parear</strong>. Um clique no nome preenche o endereço, e só falta
-      digitar o código; um computador em modo Slave também tem <strong>Tornar slave</strong>. O
-      anúncio leva o nome e a porta do computador e se ele espera em modo Slave, nunca o código. Uma
-      rede que bloqueia broadcast entre aparelhos deixa o campo de endereço como caminho.
+      Enquanto espera um master em modo Slave, o computador se anuncia na rede local, na porta UDP
+      <code>4447</code>. O master o lista em <strong>Prontos para parear</strong> com
+      <strong>Tornar slave</strong>, e um clique no nome preenche o campo
+      <strong>Endereço do slave</strong>. O anúncio leva o nome e a porta do computador e se ele
+      espera em modo Slave, e nenhuma credencial. Uma rede que bloqueia broadcast entre aparelhos
+      deixa o campo <strong>Endereço do slave</strong> como caminho.
     </p>
     <p>
       No slave, <strong>Trazer do master</strong> no cartão <strong>Importar</strong> traz o setlist
@@ -912,6 +903,6 @@ Música B [bpm 96]</code></pre>
       O raciocínio completo está em
       <a href="../architecture/song-identity.md">docs/architecture/song-identity.md</a>.
     </p>
-    <div class="source">Rendered from <code>docs\pt-BR\USER-GUIDE.md</code> on 2026-11-28.</div>
+    <div class="source">Rendered from <code>docs\pt-BR\USER-GUIDE.md</code> on 2026-11-30.</div>
   </body>
 </html>

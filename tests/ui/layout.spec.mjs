@@ -485,8 +485,8 @@ test('Live panel scrolls instead of flattening the QR when the height runs out',
   });
   expect(scroll.scrollHeight, 'the section must scroll').toBeGreaterThan(scroll.clientHeight);
 
-  await page.locator('#btnPeerCode').scrollIntoViewIfNeeded();
-  await expect(page.locator('#btnPeerCode')).toBeInViewport();
+  await page.locator('#btnPeerMakeSlave').scrollIntoViewIfNeeded();
+  await expect(page.locator('#btnPeerMakeSlave')).toBeInViewport();
 });
 
 test('Live panel shows the bridge hint only without the RC Bridge', async ({ page }) => {

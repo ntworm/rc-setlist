@@ -75,9 +75,6 @@ const LIVE_PEER = {
   host: '',
   port: 4444,
   localIp: '192.168.1.50',
-  code: null,
-  canGenerateCode: true,
-  codeHint: '',
   discovered: [
     { host: '192.168.1.77', name: 'Studio', port: 4444 },
     { host: '192.168.1.78', name: 'Backline', port: 4444 },
@@ -410,11 +407,11 @@ test('the certificate verdict follows the address that is chosen', async ({ page
   await expect(page.locator('#networkCoverage')).toHaveText('Covered');
 });
 
-test('pairing with an empty field sends nothing', async ({ page }) => {
+test('Make slave with an empty address field sends nothing', async ({ page }) => {
   await openPanel(page);
   await page.locator('#tabNetwork').click();
   await page.locator('#btnPeerToggle').click();
-  await page.locator('#btnPeerPair').click();
+  await page.locator('#btnPeerMakeSlave').click();
 
   expect(await sentEnvelopes(page)).toHaveLength(0);
   await expect(page.locator('#peerHostInput')).toBeFocused();
@@ -429,7 +426,7 @@ test('the computers that answered are ready to pair', async ({ page }) => {
   await expect(page.locator('#peerHostInput')).toHaveValue('192.168.1.77');
 });
 
-test('the code for a second computer is asked for in Portuguese too', async ({ page }) => {
+test('the address of the slave is asked for in Portuguese too', async ({ page }) => {
   await openPanel(page);
   await page.addInitScript(() => {
     window.INITIAL_LOCALE = 'pt-BR';
@@ -438,7 +435,8 @@ test('the code for a second computer is asked for in Portuguese too', async ({ p
   await page.locator('#tabNetwork').click();
   await page.locator('#btnPeerToggle').click();
 
-  await expect(page.locator('#btnPeerCode')).toHaveText('Gerar código');
+  await expect(page.locator('#peerAddressRow')).toContainText('Endereço do slave');
+  await expect(page.locator('#btnPeerMakeSlave')).toHaveText('Tornar slave');
 });
 
 test('a project without setlists says so', async ({ page }) => {

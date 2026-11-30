@@ -354,7 +354,6 @@
             </span>
           </div>
           <div class="hint" id="peerMasterLine" hidden></div>
-          <div class="hint" id="peerCodeHint"></div>
           <div class="peer-alerts-box" id="peerAlertsBox" role="alert" hidden></div>
           <ul class="peer-list" id="peerList" hidden></ul>
           <div class="peer-follow-mode-row" id="peerFollowModeRow" hidden>
@@ -400,9 +399,9 @@
               <span class="cap" data-i18n="panel.peerFound">Ready to pair</span>
               <div class="peer-found-list" id="peerFoundList"></div>
             </div>
-            <div class="peer-field-row">
+            <div class="peer-field-row" id="peerAddressRow">
               <label class="peer-field">
-                <span class="cap" data-i18n="panel.peerHostLabel">Second computer IP</span>
+                <span class="cap" data-i18n="panel.peerHostLabel">Slave address</span>
                 <input
                   class="text-input"
                   id="peerHostInput"
@@ -412,43 +411,19 @@
                   inputmode="url"
                 />
               </label>
-              <label class="peer-field">
-                <span class="cap" data-i18n="panel.peerCodeLabel">Code</span>
-                <input
-                  class="text-input"
-                  id="peerCodeInput"
-                  type="text"
-                  autocomplete="off"
-                  spellcheck="false"
-                  inputmode="numeric"
-                  maxlength="6"
-                />
-              </label>
               <button
                 class="btn"
-                id="btnPeerPair"
+                id="btnPeerMakeSlave"
                 type="button"
-                data-rc-action="peer-pair"
-                data-i18n="panel.peerPair"
+                data-rc-action="peer-claim"
+                data-i18n="panel.peerMakeSlave"
               >
-                Pair
+                Make slave
               </button>
             </div>
             <div class="peer-local-row">
               <span class="cap" data-i18n="panel.peerThisComputer">This computer</span>
               <span class="mono-line" id="peerLocalAddress">&mdash;</span>
-              <button
-                class="btn"
-                id="btnPeerCode"
-                type="button"
-                data-rc-action="peer-code"
-                data-i18n="panel.peerGenerateCode"
-                data-i18n-title="panel.peerGenerateCodeTitle"
-                title="The code lives for ten minutes and works once."
-              >
-                Generate code
-              </button>
-              <span class="peer-active-code" id="peerActiveCode"></span>
             </div>
           </div>
         </section>

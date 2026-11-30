@@ -143,13 +143,13 @@ test('the panel model says the second computer is not paired', () => {
   assert.equal(model.state, 'not_paired');
   assert.equal(model.paired, false);
   assert.equal(typeof model.host, 'string');
-  assert.equal(model.code, null);
-  assert.equal(model.codeActive, false);
   assert.equal(model.serverRunning, false);
   assert.equal(model.tlsEnabled, false);
-  assert.equal(model.canGenerateCode, false);
-  assert.match(model.codeHint, /Start the server/);
   assert.match(model.statusText, /Not paired/);
+  // The pairing code is gone from the panel, and so are its fields.
+  for (const field of ['code', 'codeActive', 'canGenerateCode', 'codeHint']) {
+    assert.equal(field in model, false, `${field} must not be in the model`);
+  }
 });
 
 test('the panel model follows the state of the link', () => {

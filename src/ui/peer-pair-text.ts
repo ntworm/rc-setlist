@@ -56,9 +56,8 @@ const FAILURE_TEXT: Record<string, Record<UiLocale, string>> = {
       'aquele computador já é slave de um master: naquele computador escolha Master e depois Slave de novo',
   },
   no_claim_route: {
-    en: 'that computer cannot be paired by a click: update it, or pair with a code',
-    'pt-BR':
-      'aquele computador não pode ser pareado com um clique: atualize-o, ou pareie com um código',
+    en: 'that computer cannot be paired by a click: update RC Setlist on it',
+    'pt-BR': 'aquele computador não pode ser pareado com um clique: atualize o RC Setlist nele',
   },
   too_many: {
     en: 'too many attempts on that computer: wait a minute and try again',

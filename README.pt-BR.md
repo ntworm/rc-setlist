@@ -110,8 +110,13 @@ Todos os exemplos neste repositório são fictícios. Consulte
 
 Um computador principal, o **master**, pode parear um ou mais segundos
 computadores, os **slaves**, pelo cartão **Segundo computador** na aba **Rede**
-do painel do Live. O slave mostra um código de seis dígitos; o master digita o
-endereço e o código. O link usa certificados fixados.
+do painel do Live. No slave, escolha **Slave**. No master, aperte **Tornar
+slave** ao lado dele em **Prontos para parear**; quando ele não aparecer ali,
+digite o endereço dele em **Endereço do slave** e aperte **Tornar slave**. O link
+usa certificados fixados.
+
+Um computador esperando em modo Slave pode ser tomado por qualquer RC Setlist
+na mesma rede, então pareie numa rede que você controla.
 
 - **Comandos.** Play, Stop, saltos, metrônomo, quantização, contagem, atualizar
   e pânico dados no master vão para todos os slaves. Cada slave confirma cada
@@ -147,8 +152,7 @@ Detalhes em [notas da versão 1.4.0](docs/pt-BR/NOTAS-DA-VERSAO-1.4.0.md).
 - **Stop sem o master.** Se o master cair, o celular mantém Stop e Play para os
   slaves que ainda alcança.
 - **Parear com um clique.** Escolha Slave no segundo computador, e o master o
-  pareia com um clique em **Tornar slave**, sem código. O código continua para
-  redes compartilhadas.
+  pareia com um clique em **Tornar slave**.
 
 ## O que há de novo na 1.3.0
 

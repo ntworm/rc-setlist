@@ -109,8 +109,12 @@ All examples in this repository are fictional. See
 
 A main computer, the **master**, can pair one or more second computers, the
 **slaves**, from the **Second computer** card in the **Network** tab of the Live
-panel. The slave shows a six-digit code; the master enters its address and the
-code. The link uses pinned certificates.
+panel. On the slave, choose **Slave**. On the master, press **Make slave** next
+to it under **Ready to pair**; when it does not show there, type its address in
+**Slave address** and press **Make slave**. The link uses pinned certificates.
+
+A computer waiting in Slave mode can be claimed by any RC Setlist on the same
+network, so pair on a network you control.
 
 - **Commands.** Play, Stop, jumps, metronome, quantization, count-in, refresh
   and panic given on the master go to every slave. Each slave confirms each
@@ -146,8 +150,7 @@ Full details in the [1.4.0 release notes](docs/RELEASE-NOTES-1.4.0.md).
 - **Stop without the master.** If the master drops, the phone keeps Stop and
   Play for the slaves it still reaches.
 - **Pairing with a click.** Choose Slave on the second computer, and the master
-  pairs it with one **Make slave** click, no code. The code stays for shared
-  networks.
+  pairs it with one **Make slave** click.
 
 ## What is new in 1.3.0
 

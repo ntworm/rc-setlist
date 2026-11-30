@@ -320,20 +320,20 @@
   Panel.repaintLive = repaintLive;
 
   /**
-   * Asks the extension to pair a second computer.
+   * Asks the extension to make the computer at the typed address the slave
+   * of this one.
+   *
+   * The address may carry a port or not; the extension reads both. An empty
+   * field asks for nothing and keeps the caret where the operator is.
    */
-  function sendPeerPair() {
-    const hostField = el('peerHostInput');
-    const codeField = el('peerCodeInput');
-    const host = hostField ? hostField.value.trim() : '';
-    const code = codeField ? codeField.value.trim() : '';
-    // An empty field would only close the panel to say it is empty.
-    const missing = !host ? hostField : !code ? codeField : null;
-    if (missing) {
-      missing.focus();
+  function sendPeerClaim() {
+    const field = el('peerHostInput');
+    const address = field ? field.value.trim() : '';
+    if (!address) {
+      if (field) field.focus();
       return;
     }
-    shell.sendAction(`peer-pair:${host}:${code}`);
+    shell.sendAction(`peer-claim:${address}`);
   }
 
   /**
@@ -344,8 +344,8 @@
       button.addEventListener('click', () => {
         const action = button.getAttribute('data-rc-action');
         if (!action) return;
-        if (action === 'peer-pair') {
-          sendPeerPair();
+        if (action === 'peer-claim') {
+          sendPeerClaim();
           return;
         }
         shell.sendAction(action);

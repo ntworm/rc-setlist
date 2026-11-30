@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
   applyEnvelopeToSession,
   createPanelSession,
@@ -9,7 +11,12 @@ import {
   resolveSessionAddress,
 } from '../src/ui/panel-session.ts';
 import { isSetlistAction } from '../src/ui/panel-setlists.ts';
-import { buildPeerPanelAlerts, formatPeerAlertText, peerPanelModel } from '../src/ui/peer-panel.ts';
+import {
+  buildPeerPanelAlerts,
+  formatPeerAlertText,
+  parsePeerAction,
+  peerPanelModel,
+} from '../src/ui/peer-panel.ts';
 import { bridgeState } from '../src/runtime/bridge-state.ts';
 
 test('the panel session starts on the main section', () => {
@@ -31,17 +38,117 @@ test('the actions the panel has always sent are still understood', () => {
     'set-follow-mode:independent',
     'set-language:en',
     'set-language:pt-BR',
-    'peer-code',
     'peer-unpair',
     'peer-ack',
     'peer-ack:192.168.1.5:4444',
-    'peer-pair:192.168.1.5:123456',
+    'peer-role:master',
+    'peer-role:slave',
   ];
   for (const action of actions) {
     const envelope = decodePanelEnvelope(action);
     assert.ok(envelope, `${action} must be understood`);
     assert.equal(envelope.action, action);
   }
+});
+
+test('the panel claims a waiting slave by its address', () => {
+  for (const action of ['peer-claim:192.168.1.50', 'peer-claim:192.168.1.50:4444']) {
+    assert.equal(isKnownAction(action), true, action);
+    const envelope = decodePanelEnvelope(action);
+    assert.ok(envelope, action);
+    assert.equal(envelope.action, action);
+  }
+  const json = decodePanelEnvelope('{"action":"peer-claim:192.168.1.50"}');
+  assert.ok(json);
+  assert.equal(json.action, 'peer-claim:192.168.1.50');
+});
+
+test('the address field claims a slave with or without its port', () => {
+  const claim = (host, port) => ({ kind: 'claim', host, port });
+  assert.deepEqual(parsePeerAction('peer-claim:192.168.1.50'), claim('192.168.1.50', 4444));
+  assert.deepEqual(parsePeerAction('peer-claim:192.168.1.50:4445'), claim('192.168.1.50', 4445));
+  assert.deepEqual(parsePeerAction('peer-claim:Studio.Local'), claim('studio.local', 4444));
+  const refused = ['peer-claim:', 'peer-claim::4444', 'peer-claim:192.168.1.256', 'peer-claim:a b'];
+  for (const action of refused) {
+    assert.equal(parsePeerAction(action), null, `${action} must be refused`);
+  }
+});
+
+test('the pairing code is not one the panel may send any more', () => {
+  assert.equal(isKnownAction('peer-code'), false);
+  assert.equal(decodePanelEnvelope('peer-code'), null);
+  assert.equal(isKnownAction('peer-pair:192.168.1.5:123456'), false);
+  assert.equal(decodePanelEnvelope('peer-pair:192.168.1.5:123456'), null);
+  assert.equal(decodePanelEnvelope('{"action":"peer-code"}'), null);
+});
+
+/** What each action the panel builds from a template stands for, filled in. */
+const TEMPLATE_SAMPLES = {
+  'peer-role:*': ['peer-role:master', 'peer-role:slave'],
+  'peer-claim:*': ['peer-claim:192.168.1.50', 'peer-claim:192.168.1.50:4444'],
+  'peer-claim:*:*': ['peer-claim:192.168.1.50:4444'],
+  'peer-ack:*': ['peer-ack:192.168.1.5:4444', 'peer-ack:inbound:master'],
+  'peer-unpair:*:*': ['peer-unpair:192.168.1.5:4444'],
+  'set-follow-mode:*': [
+    'set-follow-mode:follow',
+    'set-follow-mode:transport',
+    'set-follow-mode:independent',
+  ],
+  'set-language:*': ['set-language:en', 'set-language:pt-BR'],
+};
+
+/** What the panel sends from a variable, by the name of the variable. */
+const VARIABLE_SAMPLES = {
+  unpairAction: ['peer-unpair', 'peer-unpair:192.168.1.5:4444'],
+};
+
+/** Every action string the panel can send today, read out of its own files. */
+function actionsThePanelSends() {
+  const dir = path.join(process.cwd(), 'static', 'panel');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const buttons = [...html.matchAll(/data-rc-action="([^"]+)"/g)].map((m) => m[1]);
+  // The address field's button is read by panel.js and sent as a claim.
+  const plain = buttons.filter((action) => action !== 'peer-claim');
+  const sent = new Set(plain);
+  const scripts = fs.readdirSync(dir).filter((name) => name.endsWith('.js'));
+  const call = /sendAction\(\s*(?:'([^']*)'|`([^`]*)`|([A-Za-z_$][\w$]*))/g;
+  for (const name of scripts) {
+    const source = fs.readFileSync(path.join(dir, name), 'utf8');
+    for (const [, literal, template, variable] of source.matchAll(call)) {
+      if (literal !== undefined) sent.add(literal);
+      else if (template !== undefined) {
+        const key = template.replace(/\$\{[^}]*\}/g, '*');
+        assert.ok(TEMPLATE_SAMPLES[key], `${name}: no sample for the action \`${template}\``);
+        for (const sample of TEMPLATE_SAMPLES[key]) sent.add(sample);
+      } else if (variable === 'action') {
+        // sendAction(action) passes a data-rc-action, and the shell's own
+        // definition names its parameter so.
+        for (const one of plain) sent.add(one);
+      } else {
+        assert.ok(VARIABLE_SAMPLES[variable], `${name}: no sample for sendAction(${variable})`);
+        for (const sample of VARIABLE_SAMPLES[variable]) sent.add(sample);
+      }
+    }
+  }
+  return [...sent];
+}
+
+test('every action the panel can send is one the extension accepts', () => {
+  const actions = actionsThePanelSends();
+  assert.ok(actions.length >= 20, `only ${actions.length} actions were read`);
+  for (const must of ['peer-claim:192.168.1.50', 'peer-role:slave', 'start', 'close']) {
+    assert.ok(actions.includes(must), `${must} must be among the actions read`);
+  }
+  for (const action of actions) {
+    assert.equal(isKnownAction(action), true, `${action} must be a known action`);
+    // The shell wraps every action in a JSON envelope with the section,
+    // the page and the address the operator is on.
+    const raw = JSON.stringify({ action, tab: 'network', access: 'stage', address: '' });
+    const envelope = decodePanelEnvelope(raw);
+    assert.ok(envelope, `${action} must decode`);
+    assert.equal(envelope.action, action);
+  }
+  assert.ok(!actions.some((one) => one === 'peer-code' || one.startsWith('peer-pair')));
 });
 
 test('the action that brings the setlist of the master is understood', () => {
