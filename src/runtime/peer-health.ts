@@ -5,6 +5,7 @@
 // Pure injectable peer link health state machine and symmetric status view.
 
 import type { PeerHealthReason, PeerHealthTier, PeerHealthView } from '../types.js';
+import type { PeerSessionMatch } from './peer-session-match.js';
 
 /**
  * Tunable timing thresholds for peer link health evaluation.
@@ -83,6 +84,11 @@ export interface ShownHealthInput {
   localOutOfStep: boolean;
   markersMatch: boolean;
   remoteView: PeerHealthView | null;
+  /**
+   * What the two cue fingerprints and the two setlist fingerprints tell
+   * apart. Optional: without it the ladder keeps the plain marker rule.
+   */
+  sessionMatch?: PeerSessionMatch;
 }
 
 /**
@@ -409,6 +415,7 @@ function downReason(input: ShownHealthInput): PeerHealthReason | null {
 function unstableReason(input: ShownHealthInput): PeerHealthReason | null {
   if (input.local.linkHealth === 'unstable') return input.local.linkReason;
   if (input.remoteView?.linkHealth === 'unstable') return 'remote_unstable';
+  if (input.sessionMatch === 'session_differs') return 'session_differs';
   if (!input.markersMatch) return 'markers_differ';
   if (input.localOutOfStep || input.remoteView?.outOfStep === true) return 'out_of_step';
   return null;
@@ -428,5 +435,8 @@ export function computeShownHealth(input: ShownHealthInput): ShownHealthSnapshot
     const ackAllowed = input.local.canAcknowledge || input.remoteView?.canAcknowledge === true;
     return { health: 'unstable', reason: unstable, canAcknowledge: !ackBlocked && ackAllowed };
   }
-  return { health: 'ok', reason: 'ok', canAcknowledge: false };
+  // A slave with its own song order still follows the transport of the
+  // master: the link is fine, the operator only needs to know.
+  const reason = input.sessionMatch === 'setlist_differs' ? 'setlist_differs' : 'ok';
+  return { health: 'ok', reason, canAcknowledge: false };
 }

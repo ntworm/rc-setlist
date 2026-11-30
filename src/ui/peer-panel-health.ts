@@ -126,7 +126,26 @@ const REASON_TEXT: Record<PeerHealthReason, Record<UiLocale, string>> = {
     'pt-BR': 'Inst\u00e1vel no outro computador',
   },
   markers_differ: { en: 'Markers differ', 'pt-BR': 'Marcadores diferentes' },
+  session_differs: {
+    en: 'Different Live Sets: open the same Set on both computers',
+    'pt-BR': 'Sessões diferentes: abra o mesmo Set do Live nos dois computadores',
+  },
+  setlist_differs: {
+    en: 'Different setlist from the master',
+    'pt-BR': 'Setlist diferente do master',
+  },
   out_of_step: { en: 'Out of step', 'pt-BR': 'Fora de passo' },
+};
+
+/**
+ * The texts of a reason on the row of the master, where the other computer
+ * is the slave.
+ */
+const OUTBOUND_REASON_TEXT: Partial<Record<PeerHealthReason, Record<UiLocale, string>>> = {
+  setlist_differs: {
+    en: 'The slave has another setlist',
+    'pt-BR': 'O slave está com outro setlist',
+  },
 };
 
 function healthTierToPanelState(status: PeerStatus): PeerPanelState {
@@ -185,7 +204,10 @@ function rowBadgeState(row: PeerLinkStatus): PeerHealthBadgeState {
 
 function rowReasonText(row: PeerLinkStatus, state: PeerHealthBadgeState, locale: UiLocale): string {
   if (state === 'certificate_changed' || state === 'version_mismatch') return '';
-  if (row.reason !== undefined) return peerReasonText(row.reason, locale);
+  if (row.reason !== undefined) {
+    const outbound = row.role !== 'inbound' ? OUTBOUND_REASON_TEXT[row.reason] : undefined;
+    return outbound?.[locale] ?? peerReasonText(row.reason, locale);
+  }
   if (state === 'down') return peerReasonText('link_down', locale);
   if (state === 'unstable') {
     return row.markersMatch ? '' : peerReasonText('markers_differ', locale);

@@ -23,6 +23,8 @@
     'high_rtt',
     'remote_unstable',
     'markers_differ',
+    'session_differs',
+    'setlist_differs',
     'out_of_step',
   ]);
 
@@ -45,10 +47,22 @@
 
   /**
    * Maps a backend reason code to its i18n key when recognized.
+   *
+   * The shared key of setlist_differs speaks from the slave; on the master
+   * row the server-built reasonText says it instead.
    */
-  function reasonKeyFor(reason) {
+  function reasonKeyFor(reason, role) {
     if (typeof reason !== 'string' || !KNOWN_REASONS.has(reason)) return '';
+    if (reason === 'setlist_differs' && role !== 'inbound') return '';
     return `peer.reason.${reason}`;
+  }
+
+  /**
+   * The key of an ok row without a key of its own: none when the server
+   * wrote the sentence (the master row of a slave with another setlist).
+   */
+  function okFallbackKey(row) {
+    return row.reason !== 'ok' && row.reasonText ? '' : 'peer.reason.ok';
   }
 
   /**
@@ -60,13 +74,13 @@
         tier: 'ok',
         statusClass: 'active',
         stateKey: 'peer.state.ok',
-        reasonKey: reasonKeyFor(row.reason) || 'peer.reason.ok',
+        reasonKey: reasonKeyFor(row.reason, row.role) || okFallbackKey(row),
         canAcknowledge: false,
       };
     }
     if (row.health === 'unstable') {
       const fallback = row.markersMatch === false ? 'peer.reason.markers_differ' : '';
-      const nonOkReason = row.reason !== 'ok' ? reasonKeyFor(row.reason) : '';
+      const nonOkReason = row.reason !== 'ok' ? reasonKeyFor(row.reason, row.role) : '';
       return {
         tier: 'unstable',
         statusClass: 'warning',
@@ -190,7 +204,25 @@
   }
 
   /**
-   * Builds the Acknowledge (when gated open) and Unpair buttons for a peer row.
+   * Builds the Bring from master button of a slave row whose setlist differs
+   * from the master's, or null. Bring from master does not move locators, so
+   * no other reason gets it.
+   */
+  function buildPullMasterButton(row) {
+    if (row.role !== 'inbound' || row.reason !== 'setlist_differs') return null;
+    const pull = document.createElement('button');
+    pull.className = 'btn small';
+    pull.type = 'button';
+    pull.textContent = translate('package.pullMaster');
+    pull.addEventListener('click', () => {
+      shell.sendAction('pull-master-setlist');
+    });
+    return pull;
+  }
+
+  /**
+   * Builds the Acknowledge (when gated open), Bring from master (slave row
+   * with another setlist) and Unpair buttons for a peer row.
    */
   function buildRowActions(row, view) {
     const actions = document.createElement('span');
@@ -206,6 +238,8 @@
       });
       actions.appendChild(ack);
     }
+    const pull = buildPullMasterButton(row);
+    if (pull) actions.appendChild(pull);
     const unpair = document.createElement('button');
     unpair.className = 'btn small';
     unpair.type = 'button';

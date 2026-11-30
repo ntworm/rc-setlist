@@ -21,65 +21,22 @@ import {
   startPeerLink,
   stopPeerLink,
 } from '../src/runtime/peer-link.ts';
-import { createFakeOsc } from './helpers/peer-link-harness.mjs';
-import { MAIN_CUES, PEER_CUES, spawnPeerChild } from './helpers/peer-e2e-node.mjs';
-
-let nextIpcId = 0;
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitFor(predicate, timeoutMs = 5000, stepMs = 20) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const value = await predicate();
-    if (value) return value;
-    await delay(stepMs);
-  }
-  return predicate();
-}
-
-function ipcRequest(child, payload, expectedType = 'ack', timeoutMs = 5000) {
-  const requestId = ++nextIpcId;
-  return new Promise((resolve, reject) => {
-    const onMessage = (msg) => {
-      if (!msg || msg.type !== expectedType || msg.requestId !== requestId) return;
-      clearTimeout(timer);
-      child.off('message', onMessage);
-      resolve(msg);
-    };
-    const timer = setTimeout(() => {
-      child.off('message', onMessage);
-      reject(new Error(`IPC ${payload.type} timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-    timer.unref?.();
-    child.on('message', onMessage);
-    child.send({ ...payload, requestId });
-  });
-}
+import {
+  collectJson,
+  delay,
+  ipcRequest,
+  MAIN_CUES,
+  openSocket,
+  PEER_CUES,
+  PEER_ORDER,
+  serverPort as mainPort,
+  setupMasterNode,
+  spawnPeerChild,
+  waitFor,
+} from './helpers/peer-e2e-node.mjs';
 
 function getChildPeerStatus(child) {
   return ipcRequest(child, { type: 'get_peer_status' }, 'peer_status');
-}
-
-function collectJson(ws) {
-  const messages = [];
-  ws.on('message', (data) => {
-    try {
-      messages.push(JSON.parse(data.toString()));
-    } catch {
-      // ignore non-JSON frames
-    }
-  });
-  return messages;
-}
-
-async function openSocket(ws) {
-  await new Promise((resolve, reject) => {
-    ws.once('open', resolve);
-    ws.once('error', reject);
-  });
 }
 
 async function connectSyncedWs(port, token, clientId = 'health-test-client') {
@@ -108,20 +65,11 @@ function readPeerHealthEvents(storageDir) {
     .filter((entry) => entry.type === 'peer_health');
 }
 
-function mainPort() {
-  const address = bridgeState.server?.address();
-  return address && typeof address === 'object' ? address.port : 0;
-}
-
+// The slave of the helper shows PEER_ORDER; the master shows the same
+// setlist so that a healthy pair reports no setlist_differs.
 async function setupMaster(mainDir) {
-  const oscCalls = [];
-  setExtensionContext({
-    environment: { storageDirectory: mainDir },
-    application: { song: { handle: { id: 42 }, tempo: 120, cuePoints: MAIN_CUES } },
-  });
-  await startServer({ port: 0, skipOsc: true, skipProjectDetector: true });
-  bridgeState.oscClient = createFakeOsc(oscCalls);
-  bridgeState.manager.updateCues(MAIN_CUES);
+  await setupMasterNode(mainDir);
+  bridgeState.manager.setCustomOrder(PEER_ORDER);
 }
 
 async function cleanupNodes(child, mainDir, childDir) {
@@ -482,4 +430,67 @@ test('A3.2: superseded inbound socket adds a drop and its close keeps live link 
       replacement.close();
     }
   });
+});
+
+const OTHER_SET_CUES = [
+  { name: 'Intro', time: 0, cueIndex: 0 },
+  { name: 'Verse', time: 40, cueIndex: 1 },
+  { name: 'Outro', time: 90, cueIndex: 2 },
+];
+const FAST_HEALTH = { warmupCleanMs: 300, unstableCleanMs: 300, ackCleanMs: 300 };
+
+const reasonIs = (reason) => (s) => s.connected === true && s.reason === reason;
+
+test('A3.3: different Live Sets stay connected and both rows say session_differs', async () => {
+  await withPairedNodes(
+    async ({ child }) => {
+      await ipcRequest(child, { type: 'update_cues', cues: OTHER_SET_CUES });
+      const both = await waitBoth(child, reasonIs('session_differs'), reasonIs('session_differs'));
+      assert.ok(both, 'both ends must report session_differs');
+      assert.equal(bridgeState.peerStatus.health, 'unstable');
+      assert.equal(both.peerStatus.health, 'unstable');
+      assert.equal(both.peerStatuses[0]?.reason, 'session_differs');
+    },
+    { healthTiming: FAST_HEALTH },
+  );
+});
+
+test('A3.4: same cues in another setlist order say setlist_differs on the slave', async () => {
+  await withPairedNodes(
+    async ({ child, ready, config }) => {
+      bridgeState.manager.setCustomOrder(['Song A', 'Song B', 'Song C']);
+      const slave = await waitFor(async () => {
+        const s = await getChildPeerStatus(child);
+        return reasonIs('setlist_differs')(s.peerStatus) ? s : null;
+      }, 3000);
+      assert.ok(slave, 'the slave must report setlist_differs');
+      assert.equal(slave.peerStatuses[0]?.role, 'inbound');
+      assert.equal(slave.peerStatus.markersMatch, true);
+
+      // A 1.4.0 master sends no setlistFingerprint: never setlist_differs.
+      stopPeerLink();
+      const old = new WebSocket(
+        `wss://127.0.0.1:${ready.port}/ws?token=${encodeURIComponent(config.peerToken)}`,
+        { rejectUnauthorized: false },
+      );
+      const messages = collectJson(old);
+      attachPeerHbResponder(old, bridgeState.manager.getState().cuesFingerprint ?? '');
+      try {
+        await openSocket(old);
+        old.send(JSON.stringify({ type: 'handshake', clientId: 'old-master', linkProtocol: 2 }));
+        const ack = await waitFor(() => messages.find((m) => m.type === 'handshake_ack'), 5000);
+        assert.ok(ack, 'old master handshake_ack must arrive');
+        old.send(JSON.stringify({ type: 'sync_confirm', stateVersion: ack.stateVersion }));
+        const settled = await waitFor(async () => {
+          const s = await getChildPeerStatus(child);
+          return s.peerStatus.connected && s.peerStatus.health === 'ok' ? s : null;
+        }, 3000);
+        assert.ok(settled, 'the slave must settle to ok with a view without setlistFingerprint');
+        assert.notEqual(settled.peerStatus.reason, 'setlist_differs');
+      } finally {
+        old.close();
+      }
+    },
+    { healthTiming: FAST_HEALTH },
+  );
 });

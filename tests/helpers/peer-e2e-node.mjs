@@ -354,6 +354,8 @@ export async function setupMasterNode(mainDir, oscCalls = []) {
   osc.setCurrentSongTime = (value) => oscCalls.push(`setCurrentSongTime:${value}`);
   bridgeState.oscClient = osc;
   bridgeState.manager.updateCues(MAIN_CUES);
+  // The same order as the slave, so a healthy pair reports no other setlist.
+  bridgeState.manager.setCustomOrder(PEER_ORDER);
 }
 
 function closeSockets(...sockets) {

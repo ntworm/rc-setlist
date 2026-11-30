@@ -30,15 +30,38 @@
     'high_rtt',
     'remote_unstable',
     'markers_differ',
+    'session_differs',
+    'setlist_differs',
     'out_of_step',
   ]);
 
+  /** Reasons whose own text replaces the plain unstable label. */
+  const REASON_TEXT_KEYS = {
+    markers_differ: 'peer.markersDiffer',
+    session_differs: 'peer.reason.session_differs',
+    setlist_differs: 'peer.reason.setlist_differs',
+  };
+
   /**
    * Maps a backend health reason code to its i18n key, or empty string if unknown.
+   *
+   * The text of setlist_differs speaks from the slave, so a row of the
+   * master (any row but the inbound one) shows no reason text for it.
    */
-  function reasonKeyFor(reason) {
+  function reasonKeyFor(reason, role) {
     if (typeof reason !== 'string' || !KNOWN_REASONS.has(reason)) return '';
+    if (reason === 'setlist_differs' && role !== 'inbound') return '';
     return `peer.reason.${reason}`;
+  }
+
+  /**
+   * The headline text key of an unstable status.
+   */
+  function unstableTextKey(status) {
+    if (status.reason === 'setlist_differs' && status.role !== 'inbound') {
+      return 'peer.state.unstable';
+    }
+    return REASON_TEXT_KEYS[status.reason] || 'peer.state.unstable';
   }
 
   /**
@@ -63,8 +86,8 @@
         className: 'warning',
         tier: 'unstable',
         stateKey: 'peer.state.unstable',
-        textKey: status.reason === 'markers_differ' ? 'peer.markersDiffer' : 'peer.state.unstable',
-        reasonKey: reasonKeyFor(status.reason),
+        textKey: unstableTextKey(status),
+        reasonKey: reasonKeyFor(status.reason, status.role),
         badgeKey: 'peer.transportBadge.unstable',
         canAcknowledge: status.canAcknowledge === true,
       };

@@ -233,7 +233,7 @@ test('decodeClientMessage validates peer_hb, peer_hb_ack, and PeerHealthView', (
   assert.equal(decodePeerHealthView(null), null);
   assert.equal(decodePeerHealthView(validView({ linkHealth: 'broken' })), null);
   assert.equal(decodePeerHealthView(validView({ liveReady: 'yes' })), null);
-  assert.equal(decodePeerHealthView(validView({ cuesFingerprint: 'x'.repeat(129) })), null);
+  assert.equal(decodePeerHealthView(validView({ cuesFingerprint: 'x'.repeat(32_769) })), null);
   assert.equal(decodePeerHealthView(validView({ cuesFingerprint: 'bad\nfp' })), null);
 
   assert.equal(decodePeerHb({ hbId: -1, t0: 0, view: validView() }).ok, false);

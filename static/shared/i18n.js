@@ -280,6 +280,14 @@
       'pt-BR': 'Inst\u00e1vel no outro computador',
     },
     'peer.reason.markers_differ': { en: 'Markers differ', 'pt-BR': 'Marcadores diferentes' },
+    'peer.reason.session_differs': {
+      en: 'Different Live Sets: open the same Set on both computers',
+      'pt-BR': 'Sessões diferentes: abra o mesmo Set do Live nos dois computadores',
+    },
+    'peer.reason.setlist_differs': {
+      en: 'Different setlist from the master',
+      'pt-BR': 'Setlist diferente do master',
+    },
     'peer.reason.out_of_step': { en: 'Out of step', 'pt-BR': 'Fora de passo' },
     'peer.versionMismatch': {
       en: 'Different versions \u2014 update both computers',

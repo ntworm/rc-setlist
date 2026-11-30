@@ -410,3 +410,29 @@ test('appendFollowModeTag adds a translated Independent tag only for independent
   assert.equal(tag.textContent, 'Independente');
   assert.deepEqual(appended, [tag]);
 });
+
+test('session_differs and setlist_differs carry their own text keys', () => {
+  const unstable = (reason, role) =>
+    peerStatus.peerStatusView({ ...HEALTHY, health: 'unstable', reason, role });
+  const session = unstable('session_differs');
+  assert.equal(session.className, 'warning');
+  assert.equal(session.textKey, 'peer.reason.session_differs');
+  assert.equal(session.reasonKey, 'peer.reason.session_differs');
+  const slave = unstable('setlist_differs', 'inbound');
+  assert.equal(slave.textKey, 'peer.reason.setlist_differs');
+  assert.equal(slave.reasonKey, 'peer.reason.setlist_differs');
+});
+
+test('setlist_differs on a master row never shows the text written for the slave', () => {
+  for (const role of ['outbound', undefined]) {
+    const view = peerStatus.peerStatusView({
+      ...HEALTHY,
+      health: 'unstable',
+      reason: 'setlist_differs',
+      role,
+    });
+    assert.equal(view.tier, 'unstable');
+    assert.equal(view.textKey, 'peer.state.unstable');
+    assert.equal(view.reasonKey, '');
+  }
+});

@@ -56,6 +56,8 @@ export type PeerHealthReason =
   | 'high_rtt'
   | 'remote_unstable'
   | 'markers_differ'
+  | 'session_differs'
+  | 'setlist_differs'
   | 'out_of_step';
 
 export interface PeerHealthView {
@@ -66,6 +68,13 @@ export interface PeerHealthView {
   cuesFingerprint: string;
   outOfStep: boolean;
   followMode?: PeerFollowMode;
+  /**
+   * Short hash of the ordered song titles of the active setlist.
+   *
+   * Optional: a peer of the 1.4.0 does not publish it, and then no peer
+   * ever claims that the two computers show a different setlist.
+   */
+  setlistFingerprint?: string;
 }
 
 /**

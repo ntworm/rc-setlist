@@ -9,6 +9,8 @@ import type { PeerFollowMode, PeerHealthReason, PeerHealthTier, PeerHealthView }
 import { bridgeState } from './bridge-state.js';
 import { isPeerOutOfStep } from './peer-follow-runtime.js';
 import { computeShownHealth, PeerHealthTracker, peerHealthTiming } from './peer-health.js';
+import { classifyPeerSession, setlistFingerprintFromTitles } from './peer-session-match.js';
+import type { PeerSessionMatch } from './peer-session-match.js';
 import type { PeerLinkState } from './peer-status-list.js';
 
 export interface PeerHbPayload {
@@ -74,12 +76,24 @@ export function localHealthSignals(): {
 }
 
 /**
+ * The short hash of the ordered song titles of the active setlist.
+ *
+ * Empty when there is no setlist to show: a peer without one never claims
+ * that the two computers show a different setlist.
+ */
+export function localSetlistFingerprint(): string {
+  const songs = bridgeState.manager?.getState()?.songs ?? [];
+  if (songs.length === 0) return '';
+  return setlistFingerprintFromTitles(songs.map((song) => song.title));
+}
+
+/**
  * Returns a compact signature of local health signals to detect changes across ticks.
  */
 export function localHealthViewKey(): string {
   const s = localHealthSignals();
   const out = isPeerOutOfStep() ? 1 : 0;
-  return `${s.oscConnected ? 1 : 0}:${s.liveReady ? 1 : 0}:${out}:${bridgeState.peerFollowMode}:${s.cuesFingerprint}`;
+  return `${s.oscConnected ? 1 : 0}:${s.liveReady ? 1 : 0}:${out}:${bridgeState.peerFollowMode}:${s.cuesFingerprint}:${localSetlistFingerprint()}`;
 }
 
 /**
@@ -92,6 +106,7 @@ export function buildLocalHealthView(
 ): PeerHealthView {
   const local = tracker.localSnapshot();
   const signals = localHealthSignals();
+  const setlistFingerprint = localSetlistFingerprint();
   return {
     linkHealth: local.linkHealth,
     canAcknowledge: local.canAcknowledge,
@@ -100,6 +115,7 @@ export function buildLocalHealthView(
     cuesFingerprint: signals.cuesFingerprint,
     outOfStep,
     ...(followMode !== undefined ? { followMode } : {}),
+    ...(setlistFingerprint !== '' ? { setlistFingerprint } : {}),
   };
 }
 
@@ -222,6 +238,7 @@ export function evaluatePeerLinkHealth(
   markersMatch: boolean,
   prevLogged: string,
   localOutOfStep = false,
+  sessionMatch?: PeerSessionMatch,
 ): { patch: Partial<PeerLinkState>; logged: string } {
   const local = tracker.localSnapshot();
   const signals = localHealthSignals();
@@ -232,6 +249,7 @@ export function evaluatePeerLinkHealth(
     localOutOfStep,
     markersMatch,
     remoteView,
+    ...(sessionMatch !== undefined ? { sessionMatch } : {}),
   });
   const logged = logPeerHealthTransition(peerLabel, prevLogged, {
     health: shown.health,
@@ -388,16 +406,28 @@ export class PeerLinkHealth {
   }
 
   computePatch(synchronized: boolean): Partial<PeerLinkState> {
-    const cuesFingerprint = localHealthSignals().cuesFingerprint;
+    const signals = localHealthSignals();
+    const cuesFingerprint = signals.cuesFingerprint;
     const markersMatch = synchronized
       ? this.lastRemoteFingerprint !== null && this.lastRemoteFingerprint === cuesFingerprint
       : true;
+    const sessionMatch = synchronized
+      ? classifyPeerSession(
+          cuesFingerprint,
+          this.remoteView?.cuesFingerprint ?? '',
+          localSetlistFingerprint(),
+          this.remoteView?.setlistFingerprint,
+          this.remoteView?.followMode ?? null,
+        )
+      : undefined;
     const { patch, logged } = evaluatePeerLinkHealth(
       this.key,
       this.tracker,
       this.remoteView,
       markersMatch,
       this.lastLogged,
+      false,
+      sessionMatch,
     );
     this.lastLogged = logged;
     return patch;

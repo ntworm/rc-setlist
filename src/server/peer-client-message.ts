@@ -11,7 +11,17 @@ const MAX_COMMAND_ID_LENGTH = 128;
 const MAX_EXTENSION_VERSION_LENGTH = 32;
 const MAX_LINK_PROTOCOL = 1_000;
 const MAX_SESSION_ID_LENGTH = 128;
-const MAX_CUES_FINGERPRINT_LENGTH = 128;
+/**
+ * The longest cue fingerprint a heartbeat may carry.
+ *
+ * The fingerprint is every locator of the Live Set as `name@time`, so a set
+ * of twelve songs is already past 250 characters. The old limit of 128
+ * refused the heartbeat of any real set and left the link reported as not
+ * answering.
+ */
+const MAX_CUES_FINGERPRINT_LENGTH = 32_768;
+const MAX_SETLIST_FINGERPRINT_LENGTH = 128;
+const SETLIST_FINGERPRINT_PATTERN = /^[0-9a-f]+$/;
 const MAX_PEER_KEY_LENGTH = 256;
 const MAX_BEAT = 1_000_000;
 const MIN_TEMPO = 1;
@@ -92,6 +102,17 @@ function isValidCuesFingerprint(value: unknown): value is string {
   );
 }
 
+/**
+ * Whether a setlist fingerprint is a bounded lowercase hex hash.
+ */
+function isValidSetlistFingerprint(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= MAX_SETLIST_FINGERPRINT_LENGTH &&
+    SETLIST_FINGERPRINT_PATTERN.test(value)
+  );
+}
+
 function isValidSessionId(value: unknown): value is string {
   return (
     typeof value === 'string' &&
@@ -153,6 +174,10 @@ export function decodePeerHealthView(value: unknown): PeerHealthView | null {
   if (!hasValidHealthFlags(value)) return null;
   if (!isValidCuesFingerprint(value.cuesFingerprint)) return null;
   const followMode = isPeerFollowMode(value.followMode) ? value.followMode : undefined;
+  // Optional (a 1.4.0 peer never sends it); a bad value drops the field only.
+  const setlistFingerprint = isValidSetlistFingerprint(value.setlistFingerprint)
+    ? value.setlistFingerprint
+    : undefined;
   return {
     linkHealth: value.linkHealth,
     canAcknowledge: value.canAcknowledge as boolean,
@@ -161,6 +186,7 @@ export function decodePeerHealthView(value: unknown): PeerHealthView | null {
     cuesFingerprint: value.cuesFingerprint,
     outOfStep: value.outOfStep as boolean,
     ...(followMode ? { followMode } : {}),
+    ...(setlistFingerprint ? { setlistFingerprint } : {}),
   };
 }
 

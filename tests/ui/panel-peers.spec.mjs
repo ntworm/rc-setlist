@@ -461,3 +461,37 @@ test('footer peerRoleText derives colour from peer health rather than raw connec
   });
   await expect(page.locator('#peerRoleText')).toHaveClass(/active/);
 });
+
+test('only a slave row whose setlist differs offers Bring from master', async ({ page }) => {
+  const inbound = { key: 'inbound:master', role: 'inbound', host: '192.168.1.50' };
+  const peers = [
+    healthRow({ ...inbound, health: 'unstable', reason: 'setlist_differs' }),
+    healthRow({ ...inbound, health: 'unstable', reason: 'session_differs' }),
+    healthRow({
+      health: 'unstable',
+      reason: 'setlist_differs',
+      reasonText: 'The slave has another setlist',
+    }),
+  ];
+  await openPanel(page);
+  await pairedWith(page, { serverNow: NOW_MS, peers }, 'en');
+  await page.locator('#tabNetwork').click();
+
+  const rows = page.locator('#peerList li');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Different setlist from the master');
+  await expect(rows.nth(1)).toContainText(
+    'Different Live Sets: open the same Set on both computers',
+  );
+  await expect(rows.nth(2)).toContainText('The slave has another setlist');
+  const pull = (row) => rows.nth(row).getByRole('button', { name: 'Bring from master' });
+  await expect(pull(1)).toHaveCount(0);
+  await expect(pull(2)).toHaveCount(0);
+  // The button sits before Unpair in the row actions.
+  const labels = await rows.nth(0).locator('.peer-list-actions button').allTextContents();
+  expect(labels).toEqual(['Bring from master', 'Unpair']);
+
+  await pull(0).click();
+  const envelopes = await sentEnvelopes(page);
+  expect(envelopes.map((item) => item.action)).toEqual(['pull-master-setlist']);
+});

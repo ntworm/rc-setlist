@@ -14,10 +14,12 @@ import {
   buildLocalHealthView,
   evaluatePeerLinkHealth,
   localHealthSignals,
+  localSetlistFingerprint,
   startPeerHeartbeat,
   type LastSeenEntry,
   type PeerHeartbeatSession,
 } from './peer-heartbeat.js';
+import { classifyPeerSession } from './peer-session-match.js';
 import { STALLED_SOCKET_BYTES } from './peer-message.js';
 import {
   getConfirmedDirectSummary,
@@ -355,6 +357,16 @@ export function getInboundPeerSummary(): PeerLinkSummary | null {
   if (!tracker) tracker = new PeerHealthTracker();
   const signals = localHealthSignals();
   const markersMatch = computeInboundMarkersMatch(signals.cuesFingerprint);
+  const sessionMatch =
+    remoteView !== null
+      ? classifyPeerSession(
+          signals.cuesFingerprint,
+          remoteView.cuesFingerprint,
+          localSetlistFingerprint(),
+          remoteView.setlistFingerprint,
+          bridgeState.peerFollowMode ?? null,
+        )
+      : undefined;
   const { patch, logged } = evaluatePeerLinkHealth(
     INBOUND_PEER_KEY,
     tracker,
@@ -362,6 +374,7 @@ export function getInboundPeerSummary(): PeerLinkSummary | null {
     markersMatch,
     lastLogged,
     isPeerOutOfStep(),
+    sessionMatch,
   );
   lastLogged = logged;
   return {
