@@ -104,6 +104,8 @@
       'notice.imported': '{count} setlist(s) imported from {file}.',
       'notice.packageRenamed': '{from} renamed to {to}.',
       'notice.pulledFromMaster': 'Brought from the master: {names}.',
+      'notice.pulledNotShown':
+        'Brought from the master: {names}. Select it in the Setlist tab when Live stops.',
       'notice.failed': 'It did not work: {detail}',
       'option.writeTempoHint': 'Overrides tempo automation drawn in the Arrangement.',
       'network.address': 'Address',
@@ -224,6 +226,8 @@
       'notice.imported': '{count} repertório(s) importado(s) de {file}.',
       'notice.packageRenamed': '{from} renomeado para {to}.',
       'notice.pulledFromMaster': 'Trazido do master: {names}.',
+      'notice.pulledNotShown':
+        'Trazido do master: {names}. Selecione na aba Setlist quando o Live parar.',
       'notice.failed': 'Não funcionou: {detail}',
       'option.writeTempoHint': 'Substitui a automação de tempo desenhada no Arranjo.',
       'network.address': 'Endereço',

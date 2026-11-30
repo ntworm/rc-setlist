@@ -151,7 +151,8 @@ const OUTBOUND_REASON_TEXT: Partial<Record<PeerHealthReason, Record<UiLocale, st
 function healthTierToPanelState(status: PeerStatus): PeerPanelState {
   if (status.health === 'down') return 'offline';
   if (status.health === 'unstable') {
-    return status.reason === 'markers_differ' ? 'markers_differ' : 'unstable';
+    const differs = status.reason === 'markers_differ' || status.reason === 'session_differs';
+    return differs ? 'markers_differ' : 'unstable';
   }
   return 'connected';
 }

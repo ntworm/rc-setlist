@@ -23,7 +23,8 @@ export function cueFingerprintNames(fingerprint: string): string[] {
   for (const entry of fingerprint.split('|')) {
     if (!entry) continue;
     const at = entry.lastIndexOf('@');
-    names.push(at > 0 ? entry.slice(0, at) : entry);
+    // An unnamed locator is '@time': its name is empty, never its time.
+    names.push(at >= 0 ? entry.slice(0, at) : entry);
   }
   return names;
 }
@@ -51,12 +52,13 @@ function namesInCommon(local: readonly string[], remote: readonly string[]): num
  * Whether the two Live Sets are different enough to be two different Sets.
  *
  * Two lists of locators belong to the same Live Set when at least half of
- * the names of the larger list are in the smaller one.
+ * the names of the smaller list are in the larger one: a Set with more
+ * section markers, or a trimmed copy, is still the same Set.
  */
 function sessionDiffers(local: readonly string[], remote: readonly string[]): boolean {
-  const larger = Math.max(local.length, remote.length);
-  if (larger === 0) return false;
-  return namesInCommon(local, remote) * 2 < larger;
+  const smaller = Math.min(local.length, remote.length);
+  if (smaller === 0) return false;
+  return namesInCommon(local, remote) * 2 < smaller;
 }
 
 /**

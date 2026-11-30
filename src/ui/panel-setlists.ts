@@ -217,10 +217,10 @@ async function runMasterSetlistAction(activate = false): Promise<PanelNotice> {
   const result = await requestMasterSetlist();
   // From the row of the link, the setlist brought is the one to show: the
   // slave then holds the order of the master and the warning goes away.
-  if (activate) await selectBroughtSetlist(result.names[0]);
+  const shown = activate ? await selectBroughtSetlist(result.names[0]) : false;
   return {
     tone: 'ok',
-    key: 'notice.pulledFromMaster',
+    key: activate && !shown ? 'notice.pulledNotShown' : 'notice.pulledFromMaster',
     params: { names: result.names.join(', ') },
   };
 }
@@ -228,9 +228,17 @@ async function runMasterSetlistAction(activate = false): Promise<PanelNotice> {
 /**
  * Makes the setlist just brought from the master the active one.
  */
-async function selectBroughtSetlist(name: string | undefined): Promise<void> {
+async function selectBroughtSetlist(name: string | undefined): Promise<boolean> {
   const profile = bridgeState.profileManager?.list().find((entry) => entry.name === name);
-  if (profile) await executeProfileSelect(profile.id);
+  if (!profile) return false;
+  try {
+    await executeProfileSelect(profile.id);
+    return true;
+  } catch {
+    // Live started playing while the setlist travelled: it is here, and the
+    // operator selects it when the song ends.
+    return false;
+  }
 }
 
 /**

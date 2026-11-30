@@ -33,17 +33,14 @@ test('cueFingerprintNames reads the names of the name@time entries', () => {
 });
 
 test('classifyPeerSession tells the Live Set, the markers and the setlist apart', () => {
-  assert.equal(classifyPeerSession(SET, SET, ORDER_1, ORDER_1, 'follow_all'), 'match');
-  assert.equal(classifyPeerSession(SET, OTHER, ORDER_1, ORDER_1, 'follow_all'), 'session_differs');
-  assert.equal(classifyPeerSession(SET, MOVED, ORDER_1, ORDER_2, 'follow_all'), 'markers_differ');
+  assert.equal(classifyPeerSession(SET, SET, ORDER_1, ORDER_1, 'follow'), 'match');
+  assert.equal(classifyPeerSession(SET, OTHER, ORDER_1, ORDER_1, 'follow'), 'session_differs');
+  assert.equal(classifyPeerSession(SET, MOVED, ORDER_1, ORDER_2, 'follow'), 'markers_differ');
   assert.equal(classifyPeerSession(SET, RENAMED, ORDER_1, ORDER_1, null), 'markers_differ');
   // Half of the names of the larger list in common is still the same Set.
   assert.equal(classifyPeerSession(SET, HALF, ORDER_1, ORDER_1, null), 'markers_differ');
-  assert.equal(classifyPeerSession(SET, SET, ORDER_1, ORDER_2, 'follow_all'), 'setlist_differs');
-  assert.equal(
-    classifyPeerSession(SET, SET, ORDER_1, ORDER_2, 'follow_transport'),
-    'setlist_differs',
-  );
+  assert.equal(classifyPeerSession(SET, SET, ORDER_1, ORDER_2, 'follow'), 'setlist_differs');
+  assert.equal(classifyPeerSession(SET, SET, ORDER_1, ORDER_2, 'transport'), 'setlist_differs');
 });
 
 test('classifyPeerSession never claims two Sets from an empty fingerprint', () => {
@@ -53,8 +50,8 @@ test('classifyPeerSession never claims two Sets from an empty fingerprint', () =
 });
 
 test('classifyPeerSession keeps old peers and Independent mode out of setlist_differs', () => {
-  assert.equal(classifyPeerSession(SET, SET, ORDER_1, undefined, 'follow_all'), 'match');
-  assert.equal(classifyPeerSession(SET, SET, '', ORDER_2, 'follow_all'), 'match');
+  assert.equal(classifyPeerSession(SET, SET, ORDER_1, undefined, 'follow'), 'match');
+  assert.equal(classifyPeerSession(SET, SET, '', ORDER_2, 'follow'), 'match');
   assert.equal(classifyPeerSession(SET, SET, ORDER_1, ORDER_2, 'independent'), 'match');
 });
 
@@ -194,4 +191,22 @@ test('a heartbeat view of a real set, past the old 128 characters, is accepted',
   };
   assert.equal(decodePeerHealthView(view)?.cuesFingerprint, cuesFingerprint);
   assert.equal(decodePeerHealthView({ ...view, cuesFingerprint: 'x'.repeat(32_769) }), null);
+});
+
+test('a Set with more markers, or unnamed locators, is still the same Set', () => {
+  const songs = computeCuesFingerprint([
+    { name: 'Song A', time: 0 },
+    { name: 'Song B', time: 64 },
+  ]);
+  const withSections = computeCuesFingerprint([
+    { name: 'Song A', time: 0 },
+    { name: 'Intro', time: 8 },
+    { name: 'Verse', time: 16 },
+    { name: 'Chorus', time: 32 },
+    { name: 'Song B', time: 64 },
+    { name: 'Bridge', time: 96 },
+  ]);
+  assert.equal(classifyPeerSession(songs, withSections, '', '', 'follow'), 'markers_differ');
+  const unnamed = (time) => computeCuesFingerprint([{ name: '', time }]);
+  assert.equal(classifyPeerSession(unnamed(0), unnamed(4), '', '', 'follow'), 'markers_differ');
 });
