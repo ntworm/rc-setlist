@@ -11,6 +11,8 @@
  * A malformed answer is discarded without a word of it reaching a log.
  */
 
+import { isPackageFileName } from '../core/setlist-package.js';
+
 /** The sections of the panel. */
 export type PanelTab = 'main' | 'setlist' | 'network';
 
@@ -88,10 +90,6 @@ const PROFILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The longest name of a setlist the panel may send. */
 const MAX_NAME_LENGTH = 80;
-
-/** What a package file may be called. */
-// eslint-disable-next-line no-control-regex -- a file name holds no control character.
-const PACKAGE_FILE = /^[^\\/:*?"<>|\u0000-\u001f]{1,200}\.rcsetlist$/i;
 
 /** An IPv4 address, written the way the network stack writes it. */
 const IPV4 = /^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$/;
@@ -239,7 +237,7 @@ function applyName(envelope: PanelEnvelope, record: Record<string, unknown>): bo
 function applyPackageFile(envelope: PanelEnvelope, record: Record<string, unknown>): boolean {
   if (record.packageFile === undefined) return true;
   const file = record.packageFile;
-  if (typeof file !== 'string' || !PACKAGE_FILE.test(file)) return false;
+  if (typeof file !== 'string' || !isPackageFileName(file)) return false;
   envelope.packageFile = file;
   return true;
 }
