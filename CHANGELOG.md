@@ -24,8 +24,20 @@ All notable public changes to Ableton RC Setlist are recorded here.
   the active one, so the warning goes away. The link stays OK: the slave still
   follows the transport. A 1.4.0 peer never reports it.
 
+### Changed
+
+- **Pairing only through Master and Slave**: the Live panel no longer has the
+  pairing code (Generate code, the code field and Pair). A master pairs a
+  computer in Slave mode with **Make slave** under **Ready to pair**, or types
+  the slave address in **Slave address** and presses **Make slave** when
+  discovery does not show it. A computer waiting in Slave mode can be claimed
+  by any RC Setlist on the same network: pair on a network you control.
+
 ### Fixed
 
+- **Master and Slave buttons**: choosing Slave (or Master) in the Live panel
+  closed the panel and kept the old role, and **Make slave** did nothing: the
+  panel answer was discarded since 1.2.0. Both now reach the extension.
 - **Link shown as not answering on real sets**: the heartbeat refused a marker
   list longer than 128 characters, which a set of about ten songs already
   passes, so every heartbeat of a real set was dropped and the link reported
