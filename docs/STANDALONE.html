@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The RC Setlist app — Ableton Live</title>
+    <meta
+      name="description"
+      content="The RC Setlist app is the setlist of Ableton Live in a window of its own. It runs beside Live on Windows and the Mac, talks to Live through the RC Bridge,…"
+    />
+    <link rel="canonical" href="https://ntworm.github.io/rc-setlist/STANDALONE.html" />
+    <link rel="alternate" type="text/markdown" href="./STANDALONE.md" />
+    <link rel="describedby" href="./llms.txt" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="RC Setlist" />
+    <meta property="og:locale" content="en" />
+    <meta property="og:title" content="The RC Setlist app — Ableton Live" />
+    <meta
+      property="og:description"
+      content="The RC Setlist app is the setlist of Ableton Live in a window of its own. It runs beside Live on Windows and the Mac, talks to Live through the RC Bridge,…"
+    />
+    <meta property="og:url" content="https://ntworm.github.io/rc-setlist/STANDALONE.html" />
+    <meta property="og:image" content="https://ntworm.github.io/rc-setlist/og-image.png" />
+    <style>
+      body {
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+        max-width: 920px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #f2f2f2;
+        background: #0e0e0e;
+      }
+      h1,
+      h2,
+      h3,
+      h4 {
+        line-height: 1.25;
+      }
+      h1 {
+        font-size: 2.2rem;
+        margin-top: 0;
+      }
+      h2 {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #333;
+      }
+      h3 {
+        margin-top: 1.5rem;
+      }
+      code {
+        font:
+          0.92em ui-monospace,
+          Consolas,
+          monospace;
+        background: #1a1a1a;
+        padding: 0.1em 0.35em;
+        border-radius: 0;
+      }
+      pre {
+        background: #1a1a1a;
+        padding: 0.8rem 1rem;
+        overflow-x: auto;
+        border: 1px solid #333;
+      }
+      pre code {
+        background: transparent;
+        padding: 0;
+      }
+      a {
+        color: #ffa133;
+      }
+      ul,
+      ol {
+        padding-left: 1.2em;
+      }
+      blockquote {
+        border-left: 4px solid #ffa133;
+        margin: 1em 0;
+        padding: 0.5em 1em;
+        color: #a0a0a0;
+      }
+      .crumbs {
+        font-size: 0.85em;
+        color: #a0a0a0;
+        margin-bottom: 1rem;
+      }
+      .crumbs a {
+        color: #a0a0a0;
+        text-decoration: none;
+      }
+      .crumbs a:hover {
+        color: #f2f2f2;
+      }
+      .source {
+        font-size: 0.78em;
+        color: #a0a0a0;
+        margin-top: 2rem;
+        border-top: 1px solid #333;
+        padding-top: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="crumbs"><a href="./">RC Setlist</a> · <a href="./README.html">Docs</a></div>
+    <h1 id="the-rc-setlist-app">The RC Setlist app</h1>
+    <p>
+      The RC Setlist app is the setlist of Ableton Live in a window of its own. It runs beside Live
+      on Windows and the Mac, talks to Live through the RC Bridge, and serves the same phone pages
+      as the extension.
+    </p>
+    <h2 id="install">Install</h2>
+    <p>
+      <strong>Windows.</strong> Run <code>RC-Setlist-Setup-1.4.0.exe</code>. The installer shows the
+      license agreement, lets you choose the folder and opens the app at the end.
+    </p>
+    <p>
+      <strong>Mac.</strong> Unzip <code>RC-Setlist-Mac-arm64.zip</code> (Apple silicon) or
+      <code>RC-Setlist-Mac-x64.zip</code> (Intel) and drag <strong>RC Setlist</strong> to
+      Applications.
+    </p>
+    <h2 id="set-live-up">Set Live up</h2>
+    <p>Once the app is activated, it asks whether to set Live up now:</p>
+    <p>
+      1. <strong>Install the RC Bridge.</strong> The app copies its RC Bridge into Live&#39;s User
+      Library. 2. <strong>Choose it in Live.</strong> Open Live (or restart it), go to Settings &gt;
+      Tempo &amp; MIDI and choose <strong>RCBridge</strong> as a Control Surface, with Input and
+      Output on None. The app watches and says when Live answers. 3.
+      <strong>Allow the network.</strong> If Windows or the Mac asks whether RC Setlist may use the
+      network, allow it on private networks: the phones and the other computers reach the app
+      through it.
+    </p>
+    <p>The setup can run again from Settings &gt; Set up Live.</p>
+    <h2 id="mark-the-songs">Mark the songs</h2>
+    <p>
+      Each song is a locator in the Arrangement. A section is <code>SONG &gt; SECTION</code> or
+      <code>&gt; SECTION</code>. Tags in a locator name change how it plays: <code>[loop]</code>,
+      <code>[loop 2x]</code>, <code>[stop]</code>, <code>[skip]</code>, <code>[click]</code>,
+      <code>[click off]</code>, <code>[bpm 120]</code>.
+    </p>
+    <h2 id="the-tabs">The tabs</h2>
+    <ul>
+      <li>
+        <strong>Show</strong> plays the set. Tap a song or a section to jump; the jump waits for
+      </li>
+    </ul>
+    <p>
+      the quantization in the box. Play answers at once; Stop and the other transport buttons ask
+      for a hold. The lock freezes the panel. The pencil turns editing on: drag a song by its grip
+      to reorder, double-click to edit its name, colour, tempo, click, loop, notes and lyrics.
+    </p>
+    <ul>
+      <li>
+        <strong>Setlists</strong> chooses, creates, renames and restores setlists, and imports a
+      </li>
+    </ul>
+    <p><code>.rcsetlist</code> package or the master&#39;s setlist.</p>
+    <ul>
+      <li>
+        <strong>Settings</strong> has the RC Bridge in Live, the options (tempo on jump, Ableton
+      </li>
+    </ul>
+    <p>
+      Link, Start/Stop sync, language), the MIDI and keyboard shortcuts, the license, help, logs and
+      about.
+    </p>
+    <ul>
+      <li><strong>Network</strong> has the server of this computer, the phone QR codes, the</li>
+    </ul>
+    <p>
+      computers (one master and its slaves, and how each slave follows: everything, the transport
+      only, or independent), the address and the certificate.
+    </p>
+    <h2 id="license">License</h2>
+    <p>
+      The first time it opens, the app asks for a key: the one from your Gumroad receipt, or a free
+      trial key from the trial page. Press <strong>Activate</strong>: the key works on one computer,
+      and offline after activation. To move it to another computer, press
+      <strong>Deactivate on this computer</strong> in Settings &gt; License and write to the support
+      address shown there, which frees the key for the new computer. A free trial key runs the app
+      for the days shown.
+    </p>
+    <h2 id="updates">Updates</h2>
+    <p>
+      When a new version is out, the app says so and shows it in Settings. Download it again from
+      the link in your Gumroad receipt, or from your Gumroad library, and install it over the old
+      one: setlists, license and settings stay.
+    </p>
+    <h2 id="when-something-does-not-work">When something does not work</h2>
+    <ul>
+      <li>
+        <strong>The app says there is no connection to Live.</strong> Check that RCBridge is the
+      </li>
+    </ul>
+    <p>Control Surface in Live&#39;s settings, or run Settings &gt; Set up Live again.</p>
+    <ul>
+      <li><strong>Link Start/Stop does nothing.</strong> Install the RC Bridge again from</li>
+    </ul>
+    <p>Settings and restart Live: Start/Stop needs RC Bridge 1.1.0.</p>
+    <ul>
+      <li>
+        <strong>The phone does not open the page.</strong> The phone must be on the same network,
+      </li>
+    </ul>
+    <p>
+      and the app must be allowed on private networks. Install the certificate once per phone from
+      Network.
+    </p>
+    <ul>
+      <li><strong>Logs.</strong> Settings &gt; Logs shows the last lines and the file.</li>
+      <li>
+        <strong>Report a problem.</strong> Settings &gt; Report a problem opens a GitHub issue
+      </li>
+    </ul>
+    <p>
+      filled in with the versions, the system and the last log lines, without your user name. Check
+      it and press Submit. Without a GitHub account, press Copy and send it by e-mail to the support
+      address.
+    </p>
+    <div class="source">Rendered from <code>docs\STANDALONE.md</code> on 2026-12-01.</div>
+  </body>
+</html>
