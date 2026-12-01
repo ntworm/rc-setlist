@@ -74,7 +74,9 @@ and install it over the old one: setlists, license and settings stay.
   and the app must be allowed on private networks. Install the certificate once
   per phone from Network.
 - **Logs.** Settings > Logs shows the last lines and the file.
-- **Report a problem.** Settings > Report a problem opens a GitHub issue
-  filled in with the versions, the system and the last log lines, without
-  your user name. Check it and press Submit. Without a GitHub account, press
-  Copy and send it by e-mail to the support address.
+- **Report a problem.** Settings > Report a problem shows everything the
+  report carries (versions, system, Live state, the set shape without names,
+  recent commands, drops, slowdowns, setting warnings, errors and the last log
+  lines, without your user name) and sends it privately to the developer.
+  After one yes, failures can also be sent on their own; turn it off in
+  Settings > Options. Without internet, press Copy and e-mail it to support.

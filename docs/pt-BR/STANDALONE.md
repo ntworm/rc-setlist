@@ -74,7 +74,10 @@ por cima: setlists, licença e ajustes ficam.
   precisa ter permissão nas redes privadas. Instale o certificado uma vez por
   celular em Rede.
 - **Registros.** Ajustes > Registros mostra as últimas linhas e o arquivo.
-- **Relatar um problema.** Ajustes > Relatar um problema abre uma issue no
-  GitHub já preenchida com as versões, o sistema e as últimas linhas dos
-  registros, sem seu nome de usuário. Confira e aperte Submit. Sem conta no
-  GitHub, aperte Copiar e mande por e-mail para o suporte.
+- **Relatar um problema.** Ajustes > Relatar um problema mostra tudo o que
+  vai junto (versões, sistema, estado do Live, formato do set sem nomes,
+  últimos comandos, quedas, lentidão, avisos de configuração, erros e as
+  últimas linhas dos registros, sem seu nome de usuário) e envia em particular
+  para o desenvolvedor. Depois de um sim, as falhas também podem ir sozinhas;
+  desligue em Ajustes > Opções. Sem internet, aperte Copiar e mande por e-mail
+  para o suporte.
