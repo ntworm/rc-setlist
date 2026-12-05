@@ -196,19 +196,41 @@ bridge answers the probe.
 | AbletonOSC (listen)   | 11001    | Standard OSC; client listens here for unsolicited state.                                                            |
 
 The probe runs for 700 ms (RC Bridge answers in well under 200 ms in
-practice). RC Bridge version is `/live/rcbridge/version` and replies with
-a string of the form `RC Bridge 1.0.0`.
+practice). RC Bridge version is `/live/rcbridge/version`; the reply carries two
+strings, name and version (`RC Bridge`, `1.0.0`).
 
-OSC addresses the client listens on or sends:
+OSC addresses the client sends (all replies come back on the same
+address; source: [`src/integration/osc-client.ts`](../src/integration/osc-client.ts)):
 
-- `/live/song/get/tempo` and `/live/song/start_listen/tempo` — current
-  song tempo.
-- `/live/clip/get/cues` — list of cues (`name`, `time`).
-- `/live/song/get/current_song_time` — current playhead position.
-- `/live/song/get/is_playing` — transport state.
-- `/live/clip/get/name` — cue rename.
-- `/live/song/set/tempo` — set tempo (when SDK sync is unavailable).
-- `/live/clip/fire` — cue jump.
+Queries (no arguments):
+
+- `/live/song/get/tempo` → float.
+- `/live/song/get/is_playing` → int 0/1.
+- `/live/song/get/current_song_time` → float (beats).
+- `/live/song/get/cue_points` → flat pairs of name (string) and time
+  (float, beats), in Live's chronological cue order.
+- `/live/song/get/last_event_time` → float.
+- `/live/song/get/metronome` → int 0/1.
+- `/live/song/get/signature_numerator` / `signature_denominator` → int.
+- `/live/song/get/clip_trigger_quantization` → int (Live's index).
+
+Listeners: `/live/song/start_listen/<prop>` and
+`/live/song/stop_listen/<prop>` for `is_playing`, `tempo`, `metronome`,
+`signature_numerator`, `signature_denominator` and
+`clip_trigger_quantization`; updates arrive on `/live/song/get/<prop>`.
+
+Commands (no reply):
+
+- `/live/song/start_playing`, `/live/song/continue_playing`,
+  `/live/song/stop_playing`.
+- `/live/song/set/current_song_time <float>`.
+- `/live/song/set/tempo <float>` (when SDK sync is unavailable).
+- `/live/song/set/metronome <int 0/1>`.
+- `/live/song/set/clip_trigger_quantization <int>`.
+- `/live/song/set/loop <int 0/1>`, `/live/song/set/loop_start <float>`,
+  `/live/song/set/loop_length <float>`.
+- `/live/song/cue_point/jump <int index | string name>` — cue jump.
+- `/live/song/cue_point/set/name <int index> <string name>` — cue rename.
 
 ---
 

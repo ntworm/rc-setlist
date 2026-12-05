@@ -351,25 +351,61 @@
     </p>
     <p>
       O probe roda por 700 ms (RC Bridge responde em bem menos de 200 ms na prática). A versão do RC
-      Bridge é <code>/live/rcbridge/version</code> e responde com string no formato
-      <code>RC Bridge 1.0.0</code>.
+      Bridge é <code>/live/rcbridge/version</code>; a resposta traz duas strings, nome e versão
+      (<code>RC Bridge</code>, <code>1.0.0</code>).
     </p>
-    <p>Endereços OSC que o cliente escuta ou envia:</p>
+    <p>
+      Endereços OSC que o cliente envia (as respostas voltam no mesmo endereço; fonte:
+      <a href="../../src/integration/osc-client.ts"><code>src/integration/osc-client.ts</code></a
+      >):
+    </p>
+    <p>Consultas (sem argumentos):</p>
     <ul>
+      <li><code>/live/song/get/tempo</code> → float.</li>
+      <li><code>/live/song/get/is_playing</code> → int 0/1.</li>
+      <li><code>/live/song/get/current_song_time</code> → float (beats).</li>
+      <li><code>/live/song/get/cue_points</code> → pares em sequência de nome (string) e</li>
+    </ul>
+    <p>tempo (float, beats), na ordem cronológica dos cues do Live.</p>
+    <ul>
+      <li><code>/live/song/get/last_event_time</code> → float.</li>
+      <li><code>/live/song/get/metronome</code> → int 0/1.</li>
       <li>
-        <code>/live/song/get/tempo</code> e <code>/live/song/start_listen/tempo</code> — tempo
-        atual.
+        <code>/live/song/get/signature_numerator</code> / <code>signature_denominator</code> → int.
       </li>
+      <li><code>/live/song/get/clip_trigger_quantization</code> → int (índice do Live).</li>
+    </ul>
+    <p>
+      Listeners: <code>/live/song/start_listen/&lt;prop&gt;</code> e
+      <code>/live/song/stop_listen/&lt;prop&gt;</code> para <code>is_playing</code>,
+      <code>tempo</code>, <code>metronome</code>, <code>signature_numerator</code>,
+      <code>signature_denominator</code> e <code>clip_trigger_quantization</code>; as atualizações
+      chegam em <code>/live/song/get/&lt;prop&gt;</code>.
+    </p>
+    <p>Comandos (sem resposta):</p>
+    <ul>
+      <li><code>/live/song/start_playing</code>, <code>/live/song/continue_playing</code>,</li>
+    </ul>
+    <p><code>/live/song/stop_playing</code>.</p>
+    <ul>
+      <li><code>/live/song/set/current_song_time &lt;float&gt;</code>.</li>
       <li>
-        <code>/live/clip/get/cues</code> — lista de cues (<code>name</code>, <code>time</code>).
+        <code>/live/song/set/tempo &lt;float&gt;</code> (quando o sync do SDK não está disponível).
       </li>
-      <li><code>/live/song/get/current_song_time</code> — posição atual do playhead.</li>
-      <li><code>/live/song/get/is_playing</code> — estado do transporte.</li>
-      <li><code>/live/clip/get/name</code> — renomear cue.</li>
+      <li><code>/live/song/set/metronome &lt;int 0/1&gt;</code>.</li>
+      <li><code>/live/song/set/clip_trigger_quantization &lt;int&gt;</code>.</li>
       <li>
-        <code>/live/song/set/tempo</code> — define tempo (quando o sync do SDK não está disponível).
+        <code>/live/song/set/loop &lt;int 0/1&gt;</code>,
+        <code>/live/song/set/loop_start &lt;float&gt;</code>,
       </li>
-      <li><code>/live/clip/fire</code> — cue jump.</li>
+    </ul>
+    <p><code>/live/song/set/loop_length &lt;float&gt;</code>.</p>
+    <ul>
+      <li><code>/live/song/cue_point/jump &lt;int índice | string nome&gt;</code> — cue jump.</li>
+      <li>
+        <code>/live/song/cue_point/set/name &lt;int índice&gt; &lt;string nome&gt;</code> — renomear
+        cue.
+      </li>
     </ul>
     <p>---</p>
     <h2 id="4-gram-tica-de-locators">4. Gramática de locators</h2>
@@ -656,6 +692,6 @@
       <code>npm run ci:public</code> e <code>npm run version:check</code>. Ambos rodam em CI antes
       de qualquer release tagged.
     </p>
-    <div class="source">Rendered from <code>docs\pt-BR\CONTRATOS.md</code> on 2026-11-18.</div>
+    <div class="source">Rendered from <code>docs/pt-BR/CONTRATOS.md</code> on 2026-12-05.</div>
   </body>
 </html>
