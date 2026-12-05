@@ -16,12 +16,18 @@
 
 [Landing page and screenshots](https://ntworm.github.io/rc-setlist/)
 
-RC Setlist is an extension for Ableton Live 12 that runs a show from the
-Arrangement. Mark each song and section with a locator in Live, and RC Setlist
-turns them into a setlist in the browser. The operator starts songs and jumps
-between sections from a laptop or tablet; the band sees the current section, the
-next song and the lyrics on their phones. A second computer running Live can
-follow the first one over the local network.
+Playing a show from Live's Arrangement usually means scrolling the timeline to
+find the next song, clicking a locator and hoping the jump lands on the beat,
+while the band asks what comes next.
+
+RC Setlist is a free extension for Ableton Live 12 that turns the Arrangement
+into a setlist. Mark each song and section with a locator in Live. The operator
+starts songs and jumps between sections on the beat from a laptop or tablet;
+the band sees the current section, the next song and the lyrics on their
+phones. A second computer running Live can follow the first one over the local
+network.
+
+**Who it is for:** bands and solo performers who play live from Ableton Live.
 
 > **Network safety:** RC Setlist serves browser controls on your local network.
 > Use it only on a trusted LAN, keep the controller URL and token private, and
