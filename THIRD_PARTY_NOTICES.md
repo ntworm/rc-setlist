@@ -1031,7 +1031,7 @@ MIT License
     SOFTWARE
 ```
 
-## ws 8.21.3
+## ws 8.23.1
 
 License: MIT
 
