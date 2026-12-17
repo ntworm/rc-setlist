@@ -6,7 +6,7 @@ and serves the same phone pages as the extension.
 
 ## Install
 
-**Windows.** Run `RC-Setlist-Setup-1.4.0.exe`. The installer shows the
+**Windows.** Run `RC-Setlist-Setup-1.0.0.exe`. The installer shows the
 license agreement, lets you choose the folder and opens the app at the end.
 
 **Mac.** Unzip `RC-Setlist-Mac-arm64.zip` (Apple silicon) or
