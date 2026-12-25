@@ -25,9 +25,6 @@ Live pode seguir o primeiro pela rede local.
   [AbletonOSC](https://github.com/ideoforms/AbletonOSC)), selecionado como
   Control Surface no Live para transporte e operações no Live Object Model.
 
-O Windows é a plataforma de lançamento validada. O suporte a macOS permanece
-experimental até ser validado em hardware Apple físico dedicado.
-
 ## Instalação
 
 1. Baixe o `RC-Setlist-1.4.0.ablx` e o kit de instalação na
