@@ -3,7 +3,6 @@
 ## Requirements
 
 - Ableton Live 12.4.5+ Suite (Beta) with Extensions support.
-- Windows for the validated release path. macOS is experimental.
 - RC Bridge selected as a Control Surface in Live; the section below installs
   it. A stock [AbletonOSC](https://github.com/ideoforms/AbletonOSC) also works.
 
