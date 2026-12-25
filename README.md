@@ -33,9 +33,6 @@ network.
   [AbletonOSC](https://github.com/ideoforms/AbletonOSC)), selected as a Live
   Control Surface for transport and Live Object Model operations.
 
-Windows is the validated release platform. macOS support remains experimental
-until it is exercised on real macOS hardware.
-
 ## Install
 
 1. Download `RC-Setlist-1.4.0.ablx` and the installation kit from the
