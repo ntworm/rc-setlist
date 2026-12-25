@@ -50,7 +50,7 @@ sandbox that cannot write to your User Library.
 
 ## Install the extension
 
-1. Download `RC-Setlist-1.1.0.ablx` from the
+1. Download `RC-Setlist-1.4.0.ablx` from the
    [latest GitHub release](https://github.com/ntworm/rc-setlist/releases/latest).
 2. Open the `.ablx` and follow the Ableton Live installation prompt.
 3. Restart Live if the extension does not appear immediately.
