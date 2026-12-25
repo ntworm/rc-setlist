@@ -51,7 +51,7 @@ Live roda as extensões numa sandbox que não escreve na sua User Library.
 
 ## Instalar a extensão
 
-1. Baixe `RC-Setlist-1.1.0.ablx` na
+1. Baixe `RC-Setlist-1.4.0.ablx` na
    [release mais recente do GitHub](https://github.com/ntworm/rc-setlist/releases/latest).
 2. Abra o `.ablx` e siga a confirmação de instalação do Ableton Live.
 3. Reinicie o Live se a extensão não aparecer imediatamente.
