@@ -6,7 +6,7 @@ mesmas páginas de celular da extensão.
 
 ## Instalar
 
-**Windows.** Rode `RC-Setlist-Setup-1.0.0.exe`. O instalador mostra o
+**Windows.** Rode `RC-Setlist-Setup-1.0.3.exe`. O instalador mostra o
 contrato de uso, deixa escolher a pasta e abre o app no fim.
 
 **Mac.** Descompacte `RC-Setlist-Mac-arm64.zip` (Apple Silicon) ou
