@@ -3,7 +3,6 @@
 ## Requisitos
 
 - Ableton Live 12.4.5+ Suite (Beta) com suporte a Extensions.
-- Windows para o caminho de lançamento validado. O macOS é experimental.
 - RC Bridge selecionado como Control Surface no Live; a seção abaixo instala o
   script. Um [AbletonOSC](https://github.com/ideoforms/AbletonOSC) comum também
   funciona.
